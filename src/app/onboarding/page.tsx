@@ -2,21 +2,49 @@
 
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { User, Phone, MapPin, Loader2, ArrowRight, AlertCircle } from "lucide-react";
+import { Loader2, ArrowRight, AlertCircle } from "lucide-react";
 import AuthSplitShell from "@/components/AuthSplitShell";
-import { TAMIL_NADU_DISTRICTS } from "@/data/districts";
+import MemberDetailsFormFields, {
+  type MemberFormValues,
+} from "@/components/MemberDetailsFormFields";
 import { useLanguage } from "@/context/LanguageContext";
+
+const INITIAL_VALUES: MemberFormValues = {
+  fullName: "",
+  phone: "",
+  email: "",
+  dateOfBirth: "",
+  gender: "",
+  bloodGroup: "",
+  district: "",
+  assemblyConstituency: "",
+  panchayatArea: "",
+  pincode: "",
+  affiliationType: "",
+  organizationName: "",
+  workStatus: "",
+  profession: "",
+  companyName: "",
+  workLocation: "",
+  previousWork: "",
+  pastFieldWork: [],
+};
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { isTamil } = useLanguage();
 
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [district, setDistrict] = useState("");
+  const [values, setValues] = useState<MemberFormValues>(INITIAL_VALUES);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleFieldChange = <K extends keyof MemberFormValues>(
+    key: K,
+    value: MemberFormValues[K]
+  ) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+  };
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -29,17 +57,26 @@ export default function OnboardingPage() {
         if (res.ok) {
           const { profile } = (await res.json()) as {
             profile?: {
+              email?: string;
               full_name?: string;
               phone?: string | null;
               district?: string | null;
+              assembly_constituency?: string | null;
+              panchayat_area?: string | null;
               payment_completed?: boolean;
             };
           };
           if (profile) {
-            if (profile.full_name) setFullName(profile.full_name);
-            if (profile.phone) setPhone(profile.phone);
-            if (profile.district) setDistrict(profile.district);
-            if (profile.phone && profile.district) {
+            setValues((prev) => ({
+              ...prev,
+              email: profile.email || prev.email,
+              fullName: profile.full_name || prev.fullName,
+              phone: profile.phone || prev.phone,
+              district: profile.district || prev.district,
+              assemblyConstituency: profile.assembly_constituency || prev.assemblyConstituency,
+              panchayatArea: profile.panchayat_area || prev.panchayatArea,
+            }));
+            if (profile.phone && profile.district && profile.assembly_constituency && profile.panchayat_area) {
               router.replace(profile.payment_completed ? "/dashboard" : "/register/payment");
               return;
             }
@@ -58,21 +95,21 @@ export default function OnboardingPage() {
     e.preventDefault();
     setError(null);
 
-    const cleanedPhone = phone.replace(/[^\d+]/g, "");
+    const cleanedPhone = values.phone.replace(/[^\d+]/g, "");
     if (cleanedPhone.length < 10) {
       setError(
         isTamil
           ? "சரியான 10 இலக்க தொலைபேசி எண்ணை உள்ளிடவும்."
-          : "Please enter a valid 10-digit phone number."
+          : "Please enter a valid 10-digit mobile number."
       );
       return;
     }
 
-    if (!district) {
+    if (!values.district || !values.assemblyConstituency.trim() || !values.panchayatArea.trim()) {
       setError(
         isTamil
-          ? "தயவுசெய்து உங்கள் மாவட்டத்தைத் தேர்ந்தெடுக்கவும்."
-          : "Please select your district."
+          ? "மாவட்டம், சட்டமன்றத் தொகுதி மற்றும் பஞ்சாயத்து / பகுதி ஆகியவற்றை நிரப்பவும்."
+          : "Please fill District, Assembly Constituency, and Panchayat / Area."
       );
       return;
     }
@@ -83,9 +120,9 @@ export default function OnboardingPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          fullName: fullName.trim(),
+          ...values,
+          fullName: values.fullName.trim(),
           phone: cleanedPhone,
-          district,
         }),
       });
 
@@ -117,8 +154,8 @@ export default function OnboardingPage() {
       title={isTamil ? "உங்கள் விவரங்களை நிறைவு செய்க" : "Complete your profile"}
       subtitle={
         isTamil
-          ? "தொடர்வதற்கு உங்கள் தொலைபேசி எண் மற்றும் மாவட்டத்தைச் சேர்க்கவும்"
-          : "Please add your phone number and district before proceeding"
+          ? "தொடர்வதற்கு உங்கள் தனிப்பட்ட மற்றும் இருப்பிட விவரங்களைச் சேர்க்கவும்"
+          : "Please fill in your member details before proceeding"
       }
     >
       {error && (
@@ -128,67 +165,13 @@ export default function OnboardingPage() {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label htmlFor="onb-name" className="block text-xs font-semibold text-ink mb-1.5">
-            {isTamil ? "முழுப் பெயர்" : "Full Name"} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <User className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="onb-name"
-              type="text"
-              required
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Your full name"
-              className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="onb-phone" className="block text-xs font-semibold text-ink mb-1.5">
-            {isTamil ? "தொலைபேசி எண்" : "Phone Number"} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Phone className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="onb-phone"
-              type="tel"
-              required
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98765 43210"
-              className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="onb-district" className="block text-xs font-semibold text-ink mb-1.5">
-            {isTamil ? "மாவட்டம்" : "District"} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <MapPin className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
-              id="onb-district"
-              required
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
-              className="w-full h-11 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-            >
-              <option value="" disabled>
-                {isTamil ? "மாவட்டத்தைத் தேர்ந்தெடுக்கவும்..." : "Select your district..."}
-              </option>
-              {TAMIL_NADU_DISTRICTS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {isTamil ? `${d.ta} (${d.en})` : d.en}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <MemberDetailsFormFields
+          values={values}
+          onChange={handleFieldChange}
+          emailReadOnly={Boolean(values.email)}
+          emailRequired={false}
+        />
 
         <button
           type="submit"
@@ -200,7 +183,7 @@ export default function OnboardingPage() {
           ) : (
             <ArrowRight className="w-4 h-4" />
           )}
-          <span>{isTamil ? "சேமித்து கட்டணப் பக்கத்திற்குச் செல்லவும்" : "Save & Continue to Payment"}</span>
+          <span>{isTamil ? "தொடரவும்" : "Save & Continue"}</span>
         </button>
       </form>
     </AuthSplitShell>

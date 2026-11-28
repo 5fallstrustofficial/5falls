@@ -13,12 +13,16 @@ create table if not exists public.gallery_items (
   category text not null default 'lake'
     check (category in ('videos', 'lake', 'events', 'work')),
   sort_order integer not null default 0,
+  is_pinned boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+alter table public.gallery_items
+  add column if not exists is_pinned boolean not null default false;
+
 create index if not exists gallery_items_sort_created_idx
-  on public.gallery_items (sort_order asc, created_at desc);
+  on public.gallery_items (is_pinned desc, sort_order asc, created_at desc);
 
 alter table public.gallery_items enable row level security;
 

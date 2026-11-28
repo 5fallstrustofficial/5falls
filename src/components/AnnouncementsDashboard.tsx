@@ -282,6 +282,7 @@ export default function AnnouncementsDashboard({
     description: string;
     isPinned: boolean;
     sendEmail: boolean;
+    recipientEmails?: string[];
   }): Promise<string | null> => {
     try {
       const res = await fetch("/api/announcements", {

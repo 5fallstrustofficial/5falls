@@ -16,6 +16,8 @@ import {
   X,
   Loader2,
   FileSpreadsheet,
+  Download,
+  Eye,
 } from "lucide-react";
 import type { PersonRecord, RoleRecord } from "@/types/portal";
 import { TAMIL_NADU_DISTRICTS } from "@/data/districts";
@@ -65,6 +67,7 @@ export default function PeopleTab({
     openUp: boolean;
   } | null>(null);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [detailPerson, setDetailPerson] = useState<PersonRecord | null>(null);
 
   useEffect(() => {
     if (!openMenu) return;
@@ -282,6 +285,98 @@ export default function PeopleTab({
     reader.readAsText(file);
   };
 
+  const handleDownloadExcel = () => {
+    const rowsToExport = filtered;
+    if (rowsToExport.length === 0) {
+      onToast("info", "No people match the current filter to export.");
+      return;
+    }
+
+    const escapeCsv = (val: unknown): string => {
+      const str = val == null ? "" : String(val);
+      if (/[",\r\n]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+      }
+      return str;
+    };
+
+    const headers = [
+      "Candidate Name",
+      "Mobile",
+      "Email",
+      "Date of Birth",
+      "Gender",
+      "Blood Group",
+      "District",
+      "Assembly Constituency",
+      "Panchayat / Area",
+      "Pincode",
+      "Affiliation Type",
+      "NGO / Organization Name",
+      "Work Status",
+      "Profession / Designation",
+      "Company / Employer Name",
+      "Work Location / Area",
+      "Previous Works / Volunteering Background",
+      "Past Field Work",
+      "Role",
+      "Verified",
+      "Email Confirmed",
+      "Payment Completed",
+      "Payment Reference",
+      "Last Sign In",
+      "Joined Date",
+    ];
+
+    const csvLines = [
+      headers.map(escapeCsv).join(","),
+      ...rowsToExport.map((p) =>
+        [
+          p.full_name || "",
+          p.phone || "",
+          p.email || "",
+          p.date_of_birth || "",
+          p.gender || "",
+          p.blood_group || "",
+          p.district || "",
+          p.assembly_constituency || "",
+          p.panchayat_area || "",
+          p.pincode || "",
+          p.affiliation_type || "",
+          p.organization_name || "",
+          p.work_status || "",
+          p.profession || "",
+          p.company_name || "",
+          p.work_location || "",
+          p.previous_work || "",
+          (p.past_field_work ?? []).join("; "),
+          formatRoleLabel(p.role, roles),
+          p.is_verified ? "Yes" : "No",
+          p.email_confirmed ? "Yes" : "No",
+          p.payment_completed ? "Yes" : "No",
+          p.payment_reference || "",
+          p.last_sign_in_at ? new Date(p.last_sign_in_at).toLocaleString() : "",
+          p.created_at ? new Date(p.created_at).toLocaleDateString() : "",
+        ]
+          .map(escapeCsv)
+          .join(",")
+      ),
+    ];
+
+    const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `fivefalls-people-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    onToast("success", `Downloaded ${rowsToExport.length} member record${rowsToExport.length === 1 ? "" : "s"} for Excel.`);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Row */}
@@ -299,6 +394,15 @@ export default function PeopleTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadExcel}
+            disabled={loading || filtered.length === 0}
+            className="pill-secondary text-xs sm:text-sm h-10 px-4 gap-2 disabled:opacity-50"
+          >
+            <Download className="w-4 h-4 text-primary" />
+            <span>Download Excel ({filtered.length})</span>
+          </button>
           <button
             type="button"
             onClick={() => setBulkModalOpen(true)}
@@ -396,15 +500,21 @@ export default function PeopleTab({
                             {getInitials(person.full_name)}
                           </div>
                           <div className="min-w-0">
-                            <div className="font-semibold text-ink truncate">
+                            <button
+                              type="button"
+                              onClick={() => setDetailPerson(person)}
+                              className="font-semibold text-ink hover:text-primary truncate text-left block"
+                            >
                               {person.full_name}
-                            </div>
+                            </button>
                             <div className="text-xs text-ink-steel truncate">
                               {person.email}
                             </div>
-                            {(person.district || person.phone) && (
-                              <div className="text-[11px] text-ink-mute mt-0.5">
-                                {[person.district, person.phone].filter(Boolean).join(" · ")}
+                            {(person.district || person.assembly_constituency || person.phone || person.profession) && (
+                              <div className="text-[11px] text-ink-mute mt-0.5 truncate">
+                                {[person.district, person.assembly_constituency, person.phone, person.profession]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </div>
                             )}
                           </div>
@@ -471,8 +581,18 @@ export default function PeopleTab({
                         {isBusy ? (
                           <Loader2 className="w-4 h-4 animate-spin text-primary ml-auto" />
                         ) : (
-                          <button
-                            type="button"
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setDetailPerson(person)}
+                              title="View full details"
+                              className="h-8 px-2.5 rounded-full border border-[#dce2ea] bg-[#f9fafb] hover:bg-[#f1f4f8] text-xs font-semibold text-ink inline-flex items-center gap-1"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-primary" />
+                              <span className="hidden sm:inline">View</span>
+                            </button>
+                            <button
+                              type="button"
                             onClick={(e) => {
                               if (openMenu?.person.id === person.id) {
                                 setOpenMenu(null);
@@ -495,6 +615,7 @@ export default function PeopleTab({
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -574,6 +695,96 @@ export default function PeopleTab({
             )}
           </div>
         </>
+      )}
+
+      {/* Full Member Details Modal */}
+      {detailPerson && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="relative w-full max-w-2xl bg-white rounded-modal border border-[#dce2ea] shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-[#dce2ea] shrink-0">
+              <div>
+                <h2 className="text-lg font-bold text-ink">{detailPerson.full_name}</h2>
+                <p className="text-xs text-ink-steel">{detailPerson.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailPerson(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-ink-steel hover:bg-[#f1f4f8]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 flex-1 min-h-0 overflow-y-auto overscroll-contain text-xs sm:text-sm">
+              {/* 1. Personal Details */}
+              <div className="rounded-2xl border border-[#dce2ea] bg-[#f9fafb] p-4 space-y-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  1. Personal Details
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div><span className="text-ink-steel">Candidate Name:</span> <strong className="text-ink">{detailPerson.full_name || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Mobile:</span> <strong className="text-ink">{detailPerson.phone || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Email:</span> <strong className="text-ink">{detailPerson.email || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Date of Birth:</span> <strong className="text-ink">{detailPerson.date_of_birth || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Gender:</span> <strong className="text-ink">{detailPerson.gender || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Blood Group:</span> <strong className="text-ink">{detailPerson.blood_group || "—"}</strong></div>
+                </div>
+              </div>
+
+              {/* 2. Location Details */}
+              <div className="rounded-2xl border border-[#dce2ea] bg-[#f9fafb] p-4 space-y-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  2. Location Details
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div><span className="text-ink-steel">District:</span> <strong className="text-ink">{detailPerson.district || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Assembly Constituency:</span> <strong className="text-ink">{detailPerson.assembly_constituency || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Panchayat / Area:</span> <strong className="text-ink">{detailPerson.panchayat_area || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Pincode:</span> <strong className="text-ink">{detailPerson.pincode || "—"}</strong></div>
+                </div>
+              </div>
+
+              {/* 3. Affiliation & Professional Details */}
+              <div className="rounded-2xl border border-[#dce2ea] bg-[#f9fafb] p-4 space-y-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  3. Affiliation &amp; Professional Details
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div><span className="text-ink-steel">Affiliation Type:</span> <strong className="text-ink">{detailPerson.affiliation_type || "—"}</strong></div>
+                  <div><span className="text-ink-steel">NGO / Organization:</span> <strong className="text-ink">{detailPerson.organization_name || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Work Status:</span> <strong className="text-ink">{detailPerson.work_status || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Profession / Designation:</span> <strong className="text-ink">{detailPerson.profession || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Company / Employer:</span> <strong className="text-ink">{detailPerson.company_name || "—"}</strong></div>
+                  <div><span className="text-ink-steel">Work Location:</span> <strong className="text-ink">{detailPerson.work_location || "—"}</strong></div>
+                  <div className="sm:col-span-2">
+                    <span className="text-ink-steel block mb-1">Previous Works / Volunteering Background:</span>
+                    <p className="text-ink bg-white rounded-xl border border-[#dce2ea] p-2.5">
+                      {detailPerson.previous_work || "—"}
+                    </p>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className="text-ink-steel block mb-1.5">Past Field Work:</span>
+                    {detailPerson.past_field_work && detailPerson.past_field_work.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {detailPerson.past_field_work.map((item) => (
+                          <span key={item} className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-ink-mute">—</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Add Member Modal (Invite Email OR Create ID & Password) */}

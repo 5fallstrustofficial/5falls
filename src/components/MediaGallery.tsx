@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { Play, Eye } from "lucide-react";
+import { Play, Eye, Search, RotateCcw, Pin } from "lucide-react";
 import { DEFAULT_GALLERY_ITEMS, type GalleryItem } from "@/data/galleryData";
 
 interface MediaGalleryProps {
@@ -17,6 +17,9 @@ export default function MediaGallery({
   showHeader = true,
 }: MediaGalleryProps) {
   const [activeCategory, setActiveCategory] = useState<string>("all");
+  const [mediaTypeFilter, setMediaTypeFilter] = useState<"all" | "image" | "video">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortBy, setSortBy] = useState<"default" | "az" | "za">("default");
   const [items, setItems] = useState<GalleryItem[]>(DEFAULT_GALLERY_ITEMS);
 
   useEffect(() => {
@@ -43,10 +46,28 @@ export default function MediaGallery({
     [items]
   );
 
-  const filteredItems =
-    activeCategory === "all"
-      ? items
-      : items.filter((item) => item.category === activeCategory);
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = items.filter((item) => {
+      if (activeCategory !== "all" && item.category !== activeCategory) return false;
+      if (mediaTypeFilter !== "all" && item.type !== mediaTypeFilter) return false;
+      if (q && !item.title.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (sortBy === "az") return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    if (sortBy === "za") return [...list].sort((a, b) => b.title.localeCompare(a.title));
+    return [...list].sort((a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0));
+  }, [items, activeCategory, mediaTypeFilter, searchQuery, sortBy]);
+
+  const hasActiveFilter =
+    activeCategory !== "all" || mediaTypeFilter !== "all" || searchQuery.trim() !== "" || sortBy !== "default";
+
+  const resetFilters = () => {
+    setActiveCategory("all");
+    setMediaTypeFilter("all");
+    setSearchQuery("");
+    setSortBy("default");
+  };
 
   return (
     <section id="gallery" className={`${showHeader ? "py-20" : "pt-8 pb-16"} px-4 sm:px-6 bg-[#f9fafb] border-t border-[#dce2ea]`}>
@@ -62,28 +83,96 @@ export default function MediaGallery({
           </div>
         )}
 
-        {/* Filter Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-10">
-          {[
-            { id: "all", label: `All Media (${counts.all})` },
-            { id: "videos", label: `Reels & Videos (${counts.videos})` },
-            { id: "lake", label: `Lake & Water (${counts.lake})` },
-            { id: "events", label: `Events & Ministers (${counts.events})` },
-            { id: "work", label: `Field Operations (${counts.work})` },
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setActiveCategory(cat.id)}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                activeCategory === cat.id
-                  ? "bg-primary text-white shadow-xs"
-                  : "bg-white text-ink-slate border border-[#dce2ea] hover:bg-slate-50"
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
+        {/* Detailed Filter Toolbar */}
+        <div className="mb-8 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search photos & videos by title..."
+                className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-white text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={mediaTypeFilter}
+                onChange={(e) => setMediaTypeFilter(e.target.value as "all" | "image" | "video")}
+                aria-label="Filter by media type"
+                className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+              >
+                <option value="all">All Types</option>
+                <option value="image">Photos Only</option>
+                <option value="video">Videos Only</option>
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as "default" | "az" | "za")}
+                aria-label="Sort media"
+                className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+              >
+                <option value="default">Sort: Latest</option>
+                <option value="az">Title: A → Z</option>
+                <option value="za">Title: Z → A</option>
+              </select>
+
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border border-[#dce2ea] bg-white text-xs font-semibold text-ink-steel hover:text-ink"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: "all", label: `All Media (${counts.all})` },
+                { id: "videos", label: `Reels & Videos (${counts.videos})` },
+                { id: "lake", label: `Lake & Water (${counts.lake})` },
+                { id: "events", label: `Events & Ministers (${counts.events})` },
+                { id: "work", label: `Field Operations (${counts.work})` },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setActiveCategory(cat.id)}
+                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    activeCategory === cat.id
+                      ? "bg-primary text-white shadow-xs"
+                      : "bg-white text-ink-slate border border-[#dce2ea] hover:bg-slate-50"
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs font-medium text-ink-steel">
+              Showing {filteredItems.length} of {items.length}
+            </span>
+          </div>
         </div>
+
+        {filteredItems.length === 0 && (
+          <div className="rounded-2xl border border-[#dce2ea] bg-white p-10 text-center space-y-3">
+            <p className="text-sm text-ink-slate">No gallery media matches your current filters.</p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="pill-secondary text-xs h-8 px-4"
+            >
+              Reset filters
+            </button>
+          </div>
+        )}
 
         {/* Gallery Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -115,7 +204,15 @@ export default function MediaGallery({
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-95 transition-opacity" />
 
-              {/* Type Badge */}
+              {/* Pinned & Type Badges */}
+              {item.is_pinned && (
+                <div className="absolute top-2.5 left-2.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold shadow-sm">
+                    <Pin className="w-2.5 h-2.5 fill-white" />
+                    Pinned
+                  </span>
+                </div>
+              )}
               <div className="absolute top-2.5 right-2.5">
                 {item.type === "video" ? (
                   <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center shadow-sm">

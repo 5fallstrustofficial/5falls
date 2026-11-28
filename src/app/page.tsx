@@ -59,11 +59,11 @@ export default function Home() {
       {/* 3. Trust Scroll Statement (Quarry UI) */}
       <section className="bg-white border-t border-border">
         <ScrollStatement
-          eyebrow={isTamil ? "ஐந்தருவி அறக்கட்டளை பற்றி" : "About Five Falls Trust"}
+          eyebrow=""
           statement={
             isTamil
-              ? "நாங்கள் சென்னை தாம்பரத்தில் இயங்கும் பதிவு பெற்ற ஐந்தருவி மகளிர் நல அறக்கட்டளை. 25 ஆண்டுகளுக்கும் மேலாக நீர்நிலைகளை மீட்டெடுத்து, பெண்களை மேம்படுத்தி, தேவைப்படும் குடும்பங்களுக்கு துணை நின்று வருகிறோம்."
-              : "We are Five Falls Women's Welfare Trust, a registered non-profit in Tambaram, Chennai. For over 25 years we have revived lakes and ponds, empowered women, and stood with families in need."
+              ? "ஐந்தருவி அறக்கட்டளை — 25+ ஆண்டுகளாக நீர்நிலைகளை மீட்டு, பெண்களை மேம்படுத்தி வருகிறோம்."
+              : "We are Five Falls Trust — reviving lakes, empowering women, and serving Chennai for 25+ years."
           }
           pills={[]}
         />

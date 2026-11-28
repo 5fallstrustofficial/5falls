@@ -6,8 +6,6 @@ import Footer from "@/components/Footer";
 import MediaGallery from "@/components/MediaGallery";
 import VideoModal from "@/components/VideoModal";
 import LightboxModal from "@/components/LightboxModal";
-import Link from "next/link";
-import { Sparkles, Play, Image as ImageIcon } from "lucide-react";
 
 export default function GalleryPage() {
   const [videoModal, setVideoModal] = useState<{
@@ -33,41 +31,18 @@ export default function GalleryPage() {
     <main className="min-h-screen bg-[#f9fafb] text-ink">
       <Navbar />
 
-      {/* Page Header */}
-      <section className="pt-36 sm:pt-40 pb-14 px-4 sm:px-6 bg-white border-b border-[#dce2ea]">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex items-center gap-2 text-xs font-semibold text-ink-steel mb-3">
-            <Link href="/" className="hover:text-primary">
-              Home
-            </Link>
-            <span>/</span>
-            <span className="text-primary">Photo & Video Gallery</span>
-          </div>
-
-          
-
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-ink mb-4">
+      {/* Simple Editorial Header */}
+      <section className="pt-32 sm:pt-36 pb-6 px-4 sm:px-6 bg-[#f9fafb]">
+        <div className="max-w-6xl mx-auto border-b border-[#dce2ea] pb-8">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary mb-2">
+            GALLERY
+          </p>
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
             Photos, Reels & Field Archive
           </h1>
-          <p className="text-base sm:text-xl text-ink-slate max-w-3xl leading-relaxed">
-            Browse our full archive of high-definition photographs and video reels chronicling the excavation, bank reshaping, tree planting drives, VIP visits, and community celebrations at Puduthangal Lake.
+          <p className="mt-3 text-sm sm:text-base text-ink-slate max-w-2xl">
+            Photographs and video reels chronicling lake excavation, bank reshaping, palm planting drives, and community celebrations.
           </p>
-
-          <div className="flex items-center gap-3 mt-6">
-            <button
-              onClick={() =>
-                setVideoModal({
-                  isOpen: true,
-                  src: "/video/u-2026-10-24-tree-planting-reel.mp4",
-                  title: "15 Dry Years to Water Again (Narrated by S. Shanthi)",
-                })
-              }
-              className="pill-primary text-sm h-9 px-5 gap-2"
-            >
-              <Play className="w-4 h-4 fill-white" />
-              <span>Play Featured Story Reel</span>
-            </button>
-          </div>
         </div>
       </section>
 

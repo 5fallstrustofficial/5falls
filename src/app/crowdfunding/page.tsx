@@ -78,32 +78,18 @@ export default function CrowdfundingPage() {
     <main className="min-h-screen bg-[#f9fafb] text-ink">
       <Navbar />
 
-      {/* Page Header */}
-      <section className="pt-36 sm:pt-40 pb-14 px-4 sm:px-6 bg-white border-b border-[#dce2ea]">
-        <div className="max-w-6xl mx-auto">
-          <div className="flex items-center gap-2 text-xs font-semibold text-ink-steel mb-3">
-            <Link href="/" className="hover:text-primary">
-              {isTamil ? "முகப்பு" : "Home"}
-            </Link>
-            <span>/</span>
-            <span className="text-primary">
-              {isTamil ? "நிதி திரட்டல்" : "Crowdfunding"}
-            </span>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider mb-3">
-            <HandHeart className="w-3.5 h-3.5" />
-            <span>
-              {isTamil ? "சமூக உதவி · நேரடி ஆதரவு" : "Verified Community Aid"}
-            </span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-ink mb-4">
+      {/* Simple Editorial Header */}
+      <section className="pt-32 sm:pt-36 pb-6 px-4 sm:px-6 bg-[#f9fafb]">
+        <div className="max-w-6xl mx-auto border-b border-[#dce2ea] pb-8">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary mb-2">
+            {isTamil ? "நிதி திரட்டல்" : "CROWDFUNDING"}
+          </p>
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-foreground">
             {isTamil
               ? "தேவையில் உள்ளவர்களுக்கு உதவுங்கள்"
               : "Support People in Urgent Need"}
           </h1>
-          <p className="text-base sm:text-xl text-ink-slate max-w-3xl leading-relaxed">
+          <p className="mt-3 text-sm sm:text-base text-ink-slate max-w-2xl">
             {isTamil
               ? "ஐந்தருவி அறக்கட்டளையால் சரிபார்க்கப்பட்ட மருத்துவம், கல்வி மற்றும் அவசரத் தேவைகளுக்கான நேரடி நிதி திரட்டல்."
               : "Every campaign below is verified by Five Falls Women's Welfare Trust. View their story, photos, and videos, and contribute directly."}

@@ -6,6 +6,7 @@ export interface GalleryItem {
   title: string;
   category: "videos" | "lake" | "events" | "work";
   sort_order?: number;
+  is_pinned?: boolean;
 }
 
 export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [

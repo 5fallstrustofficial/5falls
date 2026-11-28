@@ -228,22 +228,28 @@ function OrbitCard({
   // Stack convergence factor (0 = orbiting, 1 = stacked deck)
   const stackT = useTransform(progress, [0.55, 0.84], [0, 1]);
 
+  // Side-by-side column target offsets when converged below the heading
+  const desktopSpacing = Math.min((stageSize.width - 64) / total, 176);
+  const mobileSpacing = Math.min((stageSize.width - 40) / 3, 108);
+  const targetColX = isMobile
+    ? (index < 3 ? index - 1 : index - 3.5) * mobileSpacing
+    : (index - (total - 1) / 2) * desktopSpacing;
+  const targetColY = isMobile ? (index < 3 ? -42 : 52) : 0;
+
   const x = useTransform([angleDeg, radiusFactor, stackT], ([a, r, s]: number[]) => {
     const rad = (a * Math.PI) / 180;
     const orbitX = Math.cos(rad) * rxWide * r;
-    const offX = (card.stackOffset?.x ?? 0) * s;
-    return orbitX + offX;
+    return orbitX + targetColX * s;
   });
 
   const y = useTransform([angleDeg, radiusFactor, centerY, stackT], ([a, r, cy, s]: number[]) => {
     const rad = (a * Math.PI) / 180;
     const orbitY = Math.sin(rad) * ryWide * r;
-    const offY = (card.stackOffset?.y ?? 0) * s;
-    return cy + orbitY + offY;
+    return cy + orbitY + targetColY * s;
   });
 
-  const scale = useTransform(progress, [0.05, 0.48, 0.84], [1, 0.94, 0.62]);
-  const rotate = useTransform(progress, [0.05, 0.48, 0.84], [0, (index % 2 === 0 ? -3 : 3), card.stackRotate]);
+  const scale = useTransform(progress, [0.05, 0.48, 0.84], [1, 0.94, isMobile ? 0.74 : 0.95]);
+  const rotate = useTransform(progress, [0.05, 0.48, 0.84], [0, index % 2 === 0 ? -3 : 3, 0]);
 
   return (
     <motion.div

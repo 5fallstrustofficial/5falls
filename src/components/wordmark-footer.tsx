@@ -1,23 +1,14 @@
 "use client";
 
-import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, useMotionTemplate, useMotionValue, useSpring } from "framer-motion";
 import { Mail, ArrowUp } from "lucide-react";
 import { InstagramIcon } from "@/components/Icons";
 import { SITE_METADATA } from "@/data/siteData";
-import { WaveLines } from "@/components/wave-lines";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/context/LanguageContext";
 
-/**
- * Quarry UI WordmarkFooter:
- * A quiet footer that ends on an oversized wordmark. A soft spotlight follows the pointer across
- * the letters, so the brand name lights up under the cursor.
- */
 export function WordmarkFooter({
-  word = "5FALLS",
   tamilWord,
   className,
 }: {
@@ -25,12 +16,6 @@ export function WordmarkFooter({
   tamilWord?: string;
   className?: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const x = useMotionValue(-300);
-  const y = useMotionValue(-300);
-  const sx = useSpring(x, { stiffness: 220, damping: 28 });
-  const sy = useSpring(y, { stiffness: 220, damping: 28 });
-  const mask = useMotionTemplate`radial-gradient(260px circle at ${sx}px ${sy}px, black, transparent 75%)`;
   const { isTamil, t } = useLanguage();
 
   const scrollToTop = () => {
@@ -54,16 +39,7 @@ export function WordmarkFooter({
   const bottomBadge = tamilWord ?? (isTamil ? "நீருக்கு நன்றி 💧" : "Gratitude to Water 💧");
 
   return (
-    <footer className={cn("relative w-full overflow-hidden border-t border-border bg-[#354358] text-white pt-16 pb-8", className)}>
-      <WaveLines
-        color="rgba(192, 220, 240, 0.22)"
-        accent="rgba(255, 255, 255, 0.14)"
-        lines={20}
-        amplitude={14}
-        speed={0.35}
-        interaction="lift"
-        className="!absolute inset-0 z-0 !min-h-0 !bg-transparent"
-      />
+    <footer className={cn("relative w-full overflow-hidden border-t border-border bg-[#354358] text-white pt-14 pb-8", className)}>
       <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-12">
           {/* Brand Column */}
@@ -133,40 +109,6 @@ export function WordmarkFooter({
                 Office: {SITE_METADATA.address}
               </p>
             </div>
-          </div>
-        </div>
-
-        {/* Wordmark Interactive Spotlight Canvas (Quarry UI) */}
-        <div
-          ref={ref}
-          onPointerMove={(e) => {
-            if (!ref.current) return;
-            const r = ref.current.getBoundingClientRect();
-            x.set(e.clientX - r.left);
-            y.set(e.clientY - r.top);
-          }}
-          onPointerLeave={() => {
-            x.set(-300);
-            y.set(-300);
-          }}
-          className="relative select-none px-4 pt-6 pb-2 border-t border-white/10"
-        >
-          <div className="flex flex-col items-center justify-center">
-            {/* Background Base Typography */}
-            <p
-              aria-hidden
-              className="text-center text-[clamp(3.5rem,15vw,11rem)] font-extrabold tracking-tighter leading-none text-white/10"
-            >
-              {word}
-            </p>
-            {/* Pointer-lit Spotlight Mask */}
-            <motion.p
-              aria-hidden
-              style={{ WebkitMaskImage: mask, maskImage: mask }}
-              className="pointer-events-none absolute inset-x-4 top-6 bg-gradient-to-r from-primary via-sky-tint to-white bg-clip-text text-center text-[clamp(3.5rem,15vw,11rem)] font-extrabold tracking-tighter leading-none text-transparent"
-            >
-              {word}
-            </motion.p>
           </div>
         </div>
 

@@ -15,6 +15,8 @@ import {
   HardDrive,
   ExternalLink,
   RefreshCw,
+  RotateCcw,
+  Pin,
 } from "lucide-react";
 import type { GalleryItem } from "@/data/galleryData";
 import type { StaticMediaStats } from "@/data/staticMediaStats";
@@ -57,6 +59,9 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<"all" | "image" | "video">("all");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "supabase" | "static">("all");
+  const [sortBy, setSortBy] = useState<"default" | "az" | "za">("default");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -72,6 +77,8 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
   const [title, setTitle] = useState("");
   const [src, setSrc] = useState("");
   const [poster, setPoster] = useState("");
+  const [isPinned, setIsPinned] = useState(false);
+  const [pinUpdatingId, setPinUpdatingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -122,12 +129,30 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items.filter((i) => {
+    const list = items.filter((i) => {
       if (categoryFilter !== "all" && i.category !== categoryFilter) return false;
-      if (!q) return true;
-      return i.title.toLowerCase().includes(q);
+      if (typeFilter !== "all" && i.type !== typeFilter) return false;
+      const isSupa = i.src.includes("supabase.co");
+      if (sourceFilter === "supabase" && !isSupa) return false;
+      if (sourceFilter === "static" && isSupa) return false;
+      if (q && !`${i.title} ${i.src}`.toLowerCase().includes(q)) return false;
+      return true;
     });
-  }, [items, search, categoryFilter]);
+    if (sortBy === "az") return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    if (sortBy === "za") return [...list].sort((a, b) => b.title.localeCompare(a.title));
+    return [...list].sort((a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0));
+  }, [items, search, categoryFilter, typeFilter, sourceFilter, sortBy]);
+
+  const hasFilters =
+    categoryFilter !== "all" || typeFilter !== "all" || sourceFilter !== "all" || search.trim() !== "" || sortBy !== "default";
+
+  const resetFilters = () => {
+    setSearch("");
+    setCategoryFilter("all");
+    setTypeFilter("all");
+    setSourceFilter("all");
+    setSortBy("default");
+  };
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -136,6 +161,7 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
     setTitle("");
     setSrc("");
     setPoster("");
+    setIsPinned(false);
     setModalOpen(true);
   };
 
@@ -146,6 +172,7 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
     setTitle(item.title);
     setSrc(item.src);
     setPoster(item.poster ?? "");
+    setIsPinned(Boolean(item.is_pinned));
     setModalOpen(true);
   };
 
@@ -207,6 +234,7 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
         title: title.trim(),
         src: src.trim(),
         poster: poster.trim() || undefined,
+        is_pinned: isPinned,
       };
 
       const isEdit = Boolean(editingId);
@@ -233,6 +261,31 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
       await Promise.all([loadGallery(), loadStorage()]);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleTogglePin = async (item: GalleryItem) => {
+    setPinUpdatingId(item.id);
+    try {
+      const res = await fetch(`/api/gallery/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_pinned: !item.is_pinned }),
+      });
+      const data = (await res.json()) as { error?: string; item?: GalleryItem };
+      if (!res.ok || !data.item) {
+        onToast("error", data.error || "Could not update pin status.");
+        return;
+      }
+      setItems((prev) =>
+        prev.map((g) => (g.id === item.id ? data.item! : g))
+      );
+      onToast(
+        "success",
+        data.item.is_pinned ? "Media pinned to top." : "Media unpinned."
+      );
+    } finally {
+      setPinUpdatingId(null);
     }
   };
 
@@ -469,40 +522,93 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
         </div>
       )}
 
-      {/* Search & Filter Pills */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search gallery by title..."
-            className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-white text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-          />
+      {/* Detailed Search & Filter Toolbar */}
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search gallery by title or file path..."
+              className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-white text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value as "all" | "image" | "video")}
+              aria-label="Filter by media type"
+              className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Types</option>
+              <option value="image">Photos</option>
+              <option value="video">Videos</option>
+            </select>
+
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value as "all" | "supabase" | "static")}
+              aria-label="Filter by storage source"
+              className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Sources</option>
+              <option value="supabase">Supabase Storage</option>
+              <option value="static">GitHub / Static</option>
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as "default" | "az" | "za")}
+              aria-label="Sort gallery"
+              className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="default">Sort: Default</option>
+              <option value="az">Title: A → Z</option>
+              <option value="za">Title: Z → A</option>
+            </select>
+
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 h-10 px-3 rounded-xl border border-[#dce2ea] bg-white text-xs font-semibold text-ink-steel hover:text-ink"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: "all", label: `All (${counts.all})` },
-            { id: "videos", label: `Videos (${counts.videos})` },
-            { id: "lake", label: `Lake & Water (${counts.lake})` },
-            { id: "events", label: `Events (${counts.events})` },
-            { id: "work", label: `Field Ops (${counts.work})` },
-          ].map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setCategoryFilter(c.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all border ${
-                categoryFilter === c.id
-                  ? "bg-primary text-white border-primary"
-                  : "bg-white text-ink-slate border-[#dce2ea] hover:bg-[#f1f4f8]"
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: "all", label: `All (${counts.all})` },
+              { id: "videos", label: `Videos (${counts.videos})` },
+              { id: "lake", label: `Lake & Water (${counts.lake})` },
+              { id: "events", label: `Events (${counts.events})` },
+              { id: "work", label: `Field Ops (${counts.work})` },
+            ].map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategoryFilter(c.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all border ${
+                  categoryFilter === c.id
+                    ? "bg-primary text-white border-primary"
+                    : "bg-white text-ink-slate border-[#dce2ea] hover:bg-[#f1f4f8]"
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs font-medium text-ink-steel">
+            Showing {filtered.length} of {items.length}
+          </span>
         </div>
       </div>
 
@@ -538,10 +644,16 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
                   />
                 )}
 
-                <div className="absolute top-2.5 left-2.5">
+                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
                   <span className="px-2.5 py-1 rounded-full bg-white/90 backdrop-blur-sm text-[11px] font-bold text-ink border border-white/40">
                     {CATEGORY_LABELS[item.category]}
                   </span>
+                  {item.is_pinned && (
+                    <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-amber-500 text-white text-[10px] font-bold shadow">
+                      <Pin className="w-2.5 h-2.5 fill-white" />
+                      Pinned
+                    </span>
+                  )}
                 </div>
 
                 {item.type === "video" && (
@@ -558,14 +670,31 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
 
                 {!schemaMissing && (
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#dce2ea]">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(item)}
-                      className="h-8 px-3 rounded-full border border-[#dce2ea] bg-[#f9fafb] hover:bg-[#f1f4f8] text-xs font-semibold text-ink inline-flex items-center gap-1.5"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-primary" />
-                      <span>Edit</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(item)}
+                        className="h-8 px-3 rounded-full border border-[#dce2ea] bg-[#f9fafb] hover:bg-[#f1f4f8] text-xs font-semibold text-ink inline-flex items-center gap-1.5"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-primary" />
+                        <span>Edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={pinUpdatingId === item.id}
+                        onClick={() => handleTogglePin(item)}
+                        title={item.is_pinned ? "Unpin from top" : "Pin to top"}
+                        className={`h-8 px-3 rounded-full border text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                          item.is_pinned
+                            ? "bg-amber-50 border-amber-300 text-amber-700 hover:bg-amber-100"
+                            : "bg-[#f9fafb] border-[#dce2ea] text-ink-slate hover:bg-[#f1f4f8]"
+                        }`}
+                      >
+                        <Pin className={`w-3.5 h-3.5 ${item.is_pinned ? "fill-amber-500 text-amber-600" : ""}`} />
+                        <span>{item.is_pinned ? "Pinned" : "Pin"}</span>
+                      </button>
+                    </div>
 
                     {confirmDeleteId === item.id ? (
                       <div className="inline-flex items-center gap-1 bg-red-50 border border-red-200 rounded-full p-0.5 pl-2.5">
@@ -759,6 +888,18 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
                   />
                 </div>
               )}
+
+              {/* Pin to top */}
+              <label className="flex items-center gap-2.5 text-sm text-ink-slate cursor-pointer select-none pt-1">
+                <input
+                  type="checkbox"
+                  checked={isPinned}
+                  onChange={(e) => setIsPinned(e.target.checked)}
+                  className="w-4 h-4 rounded border-[#dce2ea] text-primary focus:ring-primary/30 accent-[#006aff]"
+                />
+                <Pin className="w-3.5 h-3.5 text-amber-500" />
+                <span className="font-medium text-ink">Pin to top of gallery</span>
+              </label>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#dce2ea]">
                 <button

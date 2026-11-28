@@ -13,6 +13,7 @@ import {
   Loader2,
   Database,
   ExternalLink,
+  RotateCcw,
 } from "lucide-react";
 import {
   DEFAULT_UPDATE_CATEGORIES,
@@ -30,6 +31,9 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [mediaFilter, setMediaFilter] = useState<"all" | "images" | "video" | "text">("all");
+  const [monthFilter, setMonthFilter] = useState<string>("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -84,10 +88,24 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
     ];
   }, [updates, customCategories]);
 
+  const availableMonths = useMemo(() => {
+    const set = new Set<string>();
+    for (const u of updates) {
+      if (u.date && u.date.length >= 7) set.add(u.date.slice(0, 7));
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [updates]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return updates.filter((u) => {
+    const list = updates.filter((u) => {
       if (categoryFilter !== "all" && u.category !== categoryFilter) return false;
+      if (monthFilter !== "all" && !u.date.startsWith(monthFilter)) return false;
+      const hasImgs = (u.images?.length ?? 0) > 0;
+      const hasVid = Boolean(u.video?.src);
+      if (mediaFilter === "images" && !hasImgs) return false;
+      if (mediaFilter === "video" && !hasVid) return false;
+      if (mediaFilter === "text" && (hasImgs || hasVid)) return false;
       if (!q) return true;
       return (
         u.title.toLowerCase().includes(q) ||
@@ -95,7 +113,25 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
         u.displayDate.toLowerCase().includes(q)
       );
     });
-  }, [updates, search, categoryFilter]);
+    return [...list].sort((a, b) =>
+      sortOrder === "newest" ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)
+    );
+  }, [updates, search, categoryFilter, mediaFilter, monthFilter, sortOrder]);
+
+  const hasFilters =
+    categoryFilter !== "all" ||
+    mediaFilter !== "all" ||
+    monthFilter !== "all" ||
+    sortOrder !== "newest" ||
+    search.trim() !== "";
+
+  const resetFilters = () => {
+    setSearch("");
+    setCategoryFilter("all");
+    setMediaFilter("all");
+    setMonthFilter("all");
+    setSortOrder("newest");
+  };
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -300,43 +336,96 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
         </div>
       )}
 
-      {/* Search & Category Pills */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search updates by title, date, or description..."
-            className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-white text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-          />
+      {/* Detailed Search & Filter Toolbar */}
+      <div className="space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search updates by title, date, or description..."
+              className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-white text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={mediaFilter}
+              onChange={(e) => setMediaFilter(e.target.value as "all" | "images" | "video" | "text")}
+              aria-label="Filter by media"
+              className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Media</option>
+              <option value="images">With Photos</option>
+              <option value="video">With Video</option>
+              <option value="text">Text Only</option>
+            </select>
+
+            <select
+              value={monthFilter}
+              onChange={(e) => setMonthFilter(e.target.value)}
+              aria-label="Filter by month"
+              className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="all">All Months</option>
+              {availableMonths.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as "newest" | "oldest")}
+              aria-label="Sort updates"
+              className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+            </select>
+
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 h-10 px-3 rounded-xl border border-[#dce2ea] bg-white text-xs font-semibold text-ink-steel hover:text-ink"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { id: "all", label: "All" },
-            { id: "work", label: "Work" },
-            { id: "event", label: "Events" },
-            { id: "news", label: "News" },
-            { id: "celebration", label: "Celebrations" },
-            ...availableCategories
-              .filter((c) => !["work", "event", "news", "celebration"].includes(c.id))
-              .map((c) => ({ id: c.id, label: c.label })),
-          ].map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setCategoryFilter(c.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all border ${
-                categoryFilter === c.id
-                  ? "bg-primary text-white border-primary"
-                  : "bg-white text-ink-slate border-[#dce2ea] hover:bg-[#f1f4f8]"
-              }`}
-            >
-              {c.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { id: "all", label: `All (${updates.length})` },
+              ...availableCategories.map((c) => ({
+                id: c.id,
+                label: `${c.label} (${updates.filter((u) => u.category === c.id).length})`,
+              })),
+            ].map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setCategoryFilter(c.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all border ${
+                  categoryFilter === c.id
+                    ? "bg-primary text-white border-primary"
+                    : "bg-white text-ink-slate border-[#dce2ea] hover:bg-[#f1f4f8]"
+                }`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <span className="text-xs font-medium text-ink-steel">
+            Showing {filtered.length} of {updates.length}
+          </span>
         </div>
       </div>
 

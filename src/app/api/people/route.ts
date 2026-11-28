@@ -75,6 +75,20 @@ export async function GET() {
         email.split("@")[0] ||
         "Member";
 
+      const strField = (key: string): string | null => {
+        const pv = (prof as Record<string, unknown> | undefined)?.[key];
+        if (typeof pv === "string" && pv.trim()) return pv.trim();
+        const mv = meta[key];
+        return typeof mv === "string" && mv.trim() ? mv.trim() : null;
+      };
+
+      const arrField = (key: string): string[] => {
+        const pv = (prof as Record<string, unknown> | undefined)?.[key];
+        if (Array.isArray(pv)) return pv.filter((x): x is string => typeof x === "string");
+        const mv = meta[key];
+        return Array.isArray(mv) ? mv.filter((x): x is string => typeof x === "string") : [];
+      };
+
       return {
         id: u.id,
         email,
@@ -84,6 +98,20 @@ export async function GET() {
         district:
           prof?.district ??
           (typeof meta.district === "string" ? meta.district : null),
+        date_of_birth: strField("date_of_birth"),
+        gender: strField("gender"),
+        blood_group: strField("blood_group"),
+        assembly_constituency: strField("assembly_constituency"),
+        panchayat_area: strField("panchayat_area"),
+        pincode: strField("pincode"),
+        affiliation_type: strField("affiliation_type"),
+        organization_name: strField("organization_name"),
+        work_status: strField("work_status"),
+        profession: strField("profession"),
+        company_name: strField("company_name"),
+        work_location: strField("work_location"),
+        previous_work: strField("previous_work"),
+        past_field_work: arrField("past_field_work"),
         payment_completed: paymentCompleted,
         payment_reference: prof?.payment_reference ?? null,
         role,

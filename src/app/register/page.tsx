@@ -4,10 +4,6 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  User,
-  Phone,
-  Mail,
-  MapPin,
   Lock,
   Eye,
   EyeOff,
@@ -16,18 +12,38 @@ import {
   AlertCircle,
 } from "lucide-react";
 import AuthSplitShell, { GoogleOAuthIcon } from "@/components/AuthSplitShell";
+import MemberDetailsFormFields, {
+  type MemberFormValues,
+} from "@/components/MemberDetailsFormFields";
 import { createClient } from "@/lib/supabase/client";
-import { TAMIL_NADU_DISTRICTS } from "@/data/districts";
 import { useLanguage } from "@/context/LanguageContext";
+
+const INITIAL_VALUES: MemberFormValues = {
+  fullName: "",
+  phone: "",
+  email: "",
+  dateOfBirth: "",
+  gender: "",
+  bloodGroup: "",
+  district: "",
+  assemblyConstituency: "",
+  panchayatArea: "",
+  pincode: "",
+  affiliationType: "",
+  organizationName: "",
+  workStatus: "",
+  profession: "",
+  companyName: "",
+  workLocation: "",
+  previousWork: "",
+  pastFieldWork: [],
+};
 
 export default function RegisterPage() {
   const router = useRouter();
   const { isTamil } = useLanguage();
 
-  const [fullName, setFullName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
-  const [district, setDistrict] = useState("");
+  const [values, setValues] = useState<MemberFormValues>(INITIAL_VALUES);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -36,6 +52,13 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleFieldChange = <K extends keyof MemberFormValues>(
+    key: K,
+    value: MemberFormValues[K]
+  ) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+  };
 
   const handleGoogleRegister = async () => {
     setError(null);
@@ -62,21 +85,21 @@ export default function RegisterPage() {
     e.preventDefault();
     setError(null);
 
-    const cleanedPhone = phone.replace(/[^\d+]/g, "");
+    const cleanedPhone = values.phone.replace(/[^\d+]/g, "");
     if (cleanedPhone.length < 10) {
       setError(
         isTamil
           ? "சரியான 10 இலக்க தொலைபேசி எண்ணை உள்ளிடவும்."
-          : "Please enter a valid 10-digit phone number."
+          : "Please enter a valid 10-digit mobile number."
       );
       return;
     }
 
-    if (!district) {
+    if (!values.district || !values.assemblyConstituency.trim() || !values.panchayatArea.trim()) {
       setError(
         isTamil
-          ? "தயவுசெய்து உங்கள் மாவட்டத்தைத் தேர்ந்தெடுக்கவும்."
-          : "Please select your district."
+          ? "மாவட்டம், சட்டமன்றத் தொகுதி மற்றும் பஞ்சாயத்து / பகுதி ஆகியவற்றை நிரப்பவும்."
+          : "Please fill District, Assembly Constituency, and Panchayat / Area."
       );
       return;
     }
@@ -102,16 +125,32 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       const supabase = createClient();
+      const metadataPayload = {
+        full_name: values.fullName.trim(),
+        phone: cleanedPhone,
+        district: values.district,
+        date_of_birth: values.dateOfBirth || null,
+        gender: values.gender || null,
+        blood_group: values.bloodGroup || null,
+        assembly_constituency: values.assemblyConstituency.trim(),
+        panchayat_area: values.panchayatArea.trim(),
+        pincode: values.pincode.trim() || null,
+        affiliation_type: values.affiliationType || null,
+        organization_name: values.organizationName.trim() || null,
+        work_status: values.workStatus || null,
+        profession: values.profession.trim() || null,
+        company_name: values.companyName.trim() || null,
+        work_location: values.workLocation.trim() || null,
+        previous_work: values.previousWork.trim() || null,
+        past_field_work: values.pastFieldWork,
+      };
+
       const { data, error: signUpError } = await supabase.auth.signUp({
-        email: email.trim(),
+        email: values.email.trim(),
         password,
         options: {
           emailRedirectTo: `${window.location.origin}/auth/callback?next=/register/payment`,
-          data: {
-            full_name: fullName.trim(),
-            phone: cleanedPhone,
-            district,
-          },
+          data: metadataPayload,
         },
       });
 
@@ -121,15 +160,14 @@ export default function RegisterPage() {
         return;
       }
 
-      // If session is established immediately, also ensure profile API persists it cleanly
       if (data.session) {
         await fetch("/api/auth/profile", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            fullName: fullName.trim(),
+            ...values,
+            fullName: values.fullName.trim(),
             phone: cleanedPhone,
-            district,
           }),
         });
         router.push("/register/payment");
@@ -137,9 +175,8 @@ export default function RegisterPage() {
         return;
       }
 
-      // Email confirmation active on Supabase: continue straight to QR payment page with notice
       router.push(
-        `/register/payment?pendingVerification=1&email=${encodeURIComponent(email.trim())}`
+        `/register/payment?pendingVerification=1&email=${encodeURIComponent(values.email.trim())}`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed. Please try again.");
@@ -198,95 +235,11 @@ export default function RegisterPage() {
         </div>
       )}
 
-      <form onSubmit={handleRegister} className="space-y-3.5">
-        {/* Name */}
-        <div>
-          <label htmlFor="reg-name" className="block text-xs font-semibold text-ink mb-1">
-            {isTamil ? "முழுப் பெயர்" : "Full Name"} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <User className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="reg-name"
-              type="text"
-              required
-              autoComplete="name"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder={isTamil ? "உங்கள் பெயர்" : "Your full name"}
-              className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink placeholder:text-ink-mute focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
-            />
-          </div>
-        </div>
-
-        {/* Phone Number */}
-        <div>
-          <label htmlFor="reg-phone" className="block text-xs font-semibold text-ink mb-1">
-            {isTamil ? "தொலைபேசி எண்" : "Phone Number"} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Phone className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="reg-phone"
-              type="tel"
-              required
-              autoComplete="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98765 43210"
-              className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink placeholder:text-ink-mute focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
-            />
-          </div>
-        </div>
-
-        {/* Email */}
-        <div>
-          <label htmlFor="reg-email" className="block text-xs font-semibold text-ink mb-1">
-            {isTamil ? "மின்னஞ்சல் முகவரி" : "Email Address"} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <Mail className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              id="reg-email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@example.com"
-              className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink placeholder:text-ink-mute focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
-            />
-          </div>
-        </div>
-
-        {/* District Dropdown */}
-        <div>
-          <label htmlFor="reg-district" className="block text-xs font-semibold text-ink mb-1">
-            {isTamil ? "மாவட்டம்" : "District"} <span className="text-red-500">*</span>
-          </label>
-          <div className="relative">
-            <MapPin className="w-4 h-4 text-ink-mute absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select
-              id="reg-district"
-              required
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
-              className="w-full h-10 pl-10 pr-4 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
-            >
-              <option value="" disabled>
-                {isTamil ? "மாவட்டத்தைத் தேர்ந்தெடுக்கவும்..." : "Select your district..."}
-              </option>
-              {TAMIL_NADU_DISTRICTS.map((d) => (
-                <option key={d.value} value={d.value}>
-                  {isTamil ? `${d.ta} (${d.en})` : d.en}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+      <form onSubmit={handleRegister} className="space-y-5">
+        <MemberDetailsFormFields values={values} onChange={handleFieldChange} />
 
         {/* Password */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-[#dce2ea] bg-[#f9fafb]/60 p-4">
           <div>
             <label htmlFor="reg-password" className="block text-xs font-semibold text-ink mb-1">
               {isTamil ? "கடவுச்சொல்" : "Password"} <span className="text-red-500">*</span>
@@ -302,7 +255,7 @@ export default function RegisterPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Min 6 chars"
-                className="w-full h-10 pl-9 pr-9 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink placeholder:text-ink-mute focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
+                className="w-full h-10 pl-9 pr-9 rounded-xl border border-[#dce2ea] bg-white text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
               />
               <button
                 type="button"
@@ -315,7 +268,6 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {/* Confirm Password */}
           <div>
             <label
               htmlFor="reg-confirm-password"
@@ -335,7 +287,7 @@ export default function RegisterPage() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="Re-enter password"
-                className="w-full h-10 pl-9 pr-9 rounded-xl border border-[#dce2ea] bg-[#f9fafb] text-sm text-ink placeholder:text-ink-mute focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
+                className="w-full h-10 pl-9 pr-9 rounded-xl border border-[#dce2ea] bg-white text-sm text-ink placeholder:text-ink-mute focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary transition-all"
               />
               <button
                 type="button"

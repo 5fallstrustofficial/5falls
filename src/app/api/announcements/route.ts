@@ -90,16 +90,34 @@ export async function POST(request: Request) {
       description?: string;
       isPinned?: boolean;
       sendEmail?: boolean;
+      recipientEmails?: string[];
     };
 
     const title = body.title?.trim() ?? "";
     const description = body.description?.trim() ?? "";
     const isPinned = Boolean(body.isPinned);
     const sendEmail = Boolean(body.sendEmail);
+    const hasCustomRecipients = Array.isArray(body.recipientEmails);
+    const customRecipients = hasCustomRecipients
+      ? Array.from(
+          new Set(
+            body.recipientEmails!
+              .map((e) => e.trim().toLowerCase())
+              .filter(Boolean)
+          )
+        )
+      : [];
 
     if (!title || !description) {
       return NextResponse.json(
         { error: "Both Title and Description are required." },
+        { status: 400 }
+      );
+    }
+
+    if (sendEmail && hasCustomRecipients && customRecipients.length === 0) {
+      return NextResponse.json(
+        { error: "Please select at least one email recipient or uncheck Send email." },
         { status: 400 }
       );
     }
@@ -127,34 +145,41 @@ export async function POST(request: Request) {
     let emailResult: { status: string; sentCount: number; message: string } | null = null;
 
     if (sendEmail) {
-      // Collect all registered emails from profiles + Supabase Auth directory
-      const emailSet = new Set<string>();
-      const { data: profileRows } = await admin.from("profiles").select("email");
-      for (const row of profileRows ?? []) {
-        if (row.email) emailSet.add(row.email.trim().toLowerCase());
-      }
+      let recipients: string[] = [];
 
-      // Also check Auth directory in case any user registered before trigger ran
-      try {
-        let page = 1;
-        while (true) {
-          const { data: authUsers } = await admin.auth.admin.listUsers({
-            page,
-            perPage: 1000,
-          });
-          const batch = authUsers?.users ?? [];
-          for (const u of batch) {
-            if (u.email) emailSet.add(u.email.trim().toLowerCase());
-          }
-          if (batch.length < 1000) break;
-          page += 1;
+      if (hasCustomRecipients) {
+        recipients = customRecipients;
+      } else {
+        // Collect all registered emails from profiles + Supabase Auth directory
+        const emailSet = new Set<string>();
+        const { data: profileRows } = await admin.from("profiles").select("email");
+        for (const row of profileRows ?? []) {
+          if (row.email) emailSet.add(row.email.trim().toLowerCase());
         }
-      } catch {
-        // Proceed cleanly with profile emails
+
+        // Also check Auth directory in case any user registered before trigger ran
+        try {
+          let page = 1;
+          while (true) {
+            const { data: authUsers } = await admin.auth.admin.listUsers({
+              page,
+              perPage: 1000,
+            });
+            const batch = authUsers?.users ?? [];
+            for (const u of batch) {
+              if (u.email) emailSet.add(u.email.trim().toLowerCase());
+            }
+            if (batch.length < 1000) break;
+            page += 1;
+          }
+        } catch {
+          // Proceed cleanly with profile emails
+        }
+        recipients = Array.from(emailSet);
       }
 
       emailResult = await sendAnnouncementEmailBatch({
-        recipients: Array.from(emailSet),
+        recipients,
         title,
         description,
         authorName: ctx.fullName,

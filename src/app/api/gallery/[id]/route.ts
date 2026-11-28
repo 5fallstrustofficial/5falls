@@ -39,6 +39,7 @@ export async function PATCH(
       poster?: string;
       title?: string;
       category?: "videos" | "lake" | "events" | "work";
+      is_pinned?: boolean;
     };
 
     const payload: Record<string, unknown> = {
@@ -49,6 +50,7 @@ export async function PATCH(
     if (typeof body.poster === "string") payload.poster = body.poster.trim() || null;
     if (typeof body.title === "string" && body.title.trim()) payload.title = body.title.trim();
     if (body.category) payload.category = body.category;
+    if (typeof body.is_pinned === "boolean") payload.is_pinned = body.is_pinned;
 
     const admin = createAdminClient();
     const { data, error } = await admin
@@ -71,6 +73,7 @@ export async function PATCH(
         title: data.title,
         category: data.category,
         sort_order: data.sort_order,
+        is_pinned: Boolean(data.is_pinned),
       },
     });
   } catch (err) {

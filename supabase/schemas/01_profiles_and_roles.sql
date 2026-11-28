@@ -17,6 +17,20 @@ create table if not exists public.profiles (
 );
 
 alter table public.profiles add column if not exists is_verified boolean not null default false;
+alter table public.profiles add column if not exists date_of_birth text;
+alter table public.profiles add column if not exists gender text;
+alter table public.profiles add column if not exists blood_group text;
+alter table public.profiles add column if not exists assembly_constituency text;
+alter table public.profiles add column if not exists panchayat_area text;
+alter table public.profiles add column if not exists pincode text;
+alter table public.profiles add column if not exists affiliation_type text;
+alter table public.profiles add column if not exists organization_name text;
+alter table public.profiles add column if not exists work_status text;
+alter table public.profiles add column if not exists profession text;
+alter table public.profiles add column if not exists company_name text;
+alter table public.profiles add column if not exists work_location text;
+alter table public.profiles add column if not exists previous_work text;
+alter table public.profiles add column if not exists past_field_work text[] not null default '{}'::text[];
 
 create index if not exists profiles_email_idx on public.profiles (email);
 

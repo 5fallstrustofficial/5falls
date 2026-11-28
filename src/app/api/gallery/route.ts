@@ -12,6 +12,7 @@ interface DbGalleryRow {
   title: string;
   category: "videos" | "lake" | "events" | "work";
   sort_order: number;
+  is_pinned?: boolean | null;
 }
 
 function mapRow(row: DbGalleryRow): GalleryItem {
@@ -23,17 +24,30 @@ function mapRow(row: DbGalleryRow): GalleryItem {
     title: row.title,
     category: row.category,
     sort_order: row.sort_order,
+    is_pinned: Boolean(row.is_pinned),
   };
 }
 
 export async function GET() {
   try {
     const admin = createAdminClient();
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from("gallery_items")
       .select("*")
+      .order("is_pinned", { ascending: false })
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false });
+
+    // Graceful fallback if 07_gallery.sql hasn't been re-run for is_pinned column yet
+    if (error && error.message?.includes("is_pinned")) {
+      const retry = await admin
+        .from("gallery_items")
+        .select("*")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false });
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       if (error.code === "42P01" || error.code === "PGRST205" || error.code === "42501") {
@@ -108,12 +122,14 @@ export async function POST(request: Request) {
       poster?: string;
       title?: string;
       category?: "videos" | "lake" | "events" | "work";
+      is_pinned?: boolean;
     };
 
     const type = body.type === "video" ? "video" : "image";
     const src = body.src?.trim() ?? "";
     const title = body.title?.trim() ?? "";
     const category = body.category ?? (type === "video" ? "videos" : "lake");
+    const is_pinned = Boolean(body.is_pinned);
 
     if (!src || !title) {
       return NextResponse.json(
@@ -133,6 +149,7 @@ export async function POST(request: Request) {
         title,
         category,
         sort_order: 0, // New items appear first
+        is_pinned,
       })
       .select("*")
       .single();

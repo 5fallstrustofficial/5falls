@@ -11,6 +11,28 @@ export async function GET() {
   return NextResponse.json({ profile: ctx.profile });
 }
 
+interface ProfileBody {
+  fullName?: string;
+  phone?: string;
+  district?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  bloodGroup?: string;
+  assemblyConstituency?: string;
+  panchayatArea?: string;
+  pincode?: string;
+  affiliationType?: string;
+  organizationName?: string;
+  workStatus?: string;
+  profession?: string;
+  companyName?: string;
+  workLocation?: string;
+  previousWork?: string;
+  pastFieldWork?: string[];
+  paymentCompleted?: boolean;
+  paymentReference?: string;
+}
+
 export async function POST(request: Request) {
   try {
     const supabase = await createClient();
@@ -23,72 +45,89 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = (await request.json()) as {
-      fullName?: string;
-      phone?: string;
-      district?: string;
-      paymentCompleted?: boolean;
-      paymentReference?: string;
-    };
+    const body = (await request.json()) as ProfileBody;
 
-    const updatePayload: Record<string, unknown> = {
+    const corePayload: Record<string, unknown> = {
       id: user.id,
       email: user.email ?? "",
       updated_at: new Date().toISOString(),
     };
 
     if (typeof body.fullName === "string" && body.fullName.trim()) {
-      updatePayload.full_name = body.fullName.trim();
+      corePayload.full_name = body.fullName.trim();
     } else {
       const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
-      updatePayload.full_name =
+      corePayload.full_name =
         (typeof meta.full_name === "string" && meta.full_name.trim()) ||
         (typeof meta.name === "string" && meta.name.trim()) ||
         user.email?.split("@")[0] ||
         "Member";
     }
 
-    if (typeof body.phone === "string" && body.phone.trim()) {
-      updatePayload.phone = body.phone.trim();
-    }
-    if (typeof body.district === "string" && body.district.trim()) {
-      updatePayload.district = body.district.trim();
-    }
-    if (typeof body.paymentCompleted === "boolean") {
-      updatePayload.payment_completed = body.paymentCompleted;
-    }
+    if (typeof body.phone === "string" && body.phone.trim()) corePayload.phone = body.phone.trim();
+    if (typeof body.district === "string" && body.district.trim()) corePayload.district = body.district.trim();
+    if (typeof body.paymentCompleted === "boolean") corePayload.payment_completed = body.paymentCompleted;
     if (typeof body.paymentReference === "string") {
-      updatePayload.payment_reference = body.paymentReference.trim() || null;
+      corePayload.payment_reference = body.paymentReference.trim() || null;
     }
 
-    // Also update auth user_metadata so phone/district persist even before schema migration
+    const extendedFields: Record<string, unknown> = {};
+    const strMap: [keyof ProfileBody, string][] = [
+      ["dateOfBirth", "date_of_birth"],
+      ["gender", "gender"],
+      ["bloodGroup", "blood_group"],
+      ["assemblyConstituency", "assembly_constituency"],
+      ["panchayatArea", "panchayat_area"],
+      ["pincode", "pincode"],
+      ["affiliationType", "affiliation_type"],
+      ["organizationName", "organization_name"],
+      ["workStatus", "work_status"],
+      ["profession", "profession"],
+      ["companyName", "company_name"],
+      ["workLocation", "work_location"],
+      ["previousWork", "previous_work"],
+    ];
+
+    for (const [bodyKey, dbKey] of strMap) {
+      const v = body[bodyKey];
+      if (typeof v === "string") {
+        extendedFields[dbKey] = v.trim() || null;
+      }
+    }
+    if (Array.isArray(body.pastFieldWork)) {
+      extendedFields.past_field_work = body.pastFieldWork.filter((x) => typeof x === "string" && x.trim());
+    }
+
+    // Persist in auth user_metadata so details are always preserved even before schema migration
     await supabase.auth.updateUser({
       data: {
-        ...(typeof body.fullName === "string" && body.fullName.trim()
-          ? { full_name: body.fullName.trim() }
-          : {}),
-        ...(typeof body.phone === "string" && body.phone.trim()
-          ? { phone: body.phone.trim() }
-          : {}),
-        ...(typeof body.district === "string" && body.district.trim()
-          ? { district: body.district.trim() }
-          : {}),
+        ...(corePayload.full_name ? { full_name: corePayload.full_name } : {}),
+        ...(corePayload.phone ? { phone: corePayload.phone } : {}),
+        ...(corePayload.district ? { district: corePayload.district } : {}),
+        ...extendedFields,
       },
     });
 
     const admin = createAdminClient();
-    const { data, error } = await admin
+    let { data, error } = await admin
       .from("profiles")
-      .upsert(updatePayload, { onConflict: "id" })
-      .select("id, email, full_name, phone, district, payment_completed, payment_reference")
+      .upsert({ ...corePayload, ...extendedFields }, { onConflict: "id" })
+      .select("*")
       .maybeSingle();
 
+    // Graceful fallback if new columns haven't been added to public.profiles yet
+    if (error && error.message?.includes("column")) {
+      const retry = await admin
+        .from("profiles")
+        .upsert(corePayload, { onConflict: "id" })
+        .select("id, email, full_name, phone, district, payment_completed, payment_reference")
+        .maybeSingle();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error) {
-      if (
-        error.code === "42P01" ||
-        error.code === "PGRST205" ||
-        error.code === "42501"
-      ) {
+      if (error.code === "42P01" || error.code === "PGRST205" || error.code === "42501") {
         return NextResponse.json({
           ok: true,
           schemaPending: true,
