@@ -51,15 +51,23 @@ export async function GET(request: Request) {
         .upsert({ user_id: user.id, role: "admin" }, { onConflict: "user_id" });
     }
 
+    const { data: roleRow } = await admin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    const isAdmin = isAdminEmail(user.email) || roleRow?.role === "admin";
+
     const phone =
       profile?.phone ?? (typeof meta.phone === "string" ? meta.phone : null);
     const district =
       profile?.district ?? (typeof meta.district === "string" ? meta.district : null);
 
-    if (!phone || !district) {
+    if (!isAdmin && (!phone || !district)) {
       // First-time Google OAuth sign-ups still need Phone Number & District
       targetPath = "/onboarding";
-    } else if (!profile?.payment_completed && !isAdminEmail(user.email)) {
+    } else if (!profile?.payment_completed && !isAdmin) {
       targetPath = "/register/payment";
     }
   } catch {

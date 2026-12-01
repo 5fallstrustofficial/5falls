@@ -16,7 +16,7 @@ export default async function DashboardLayout({
     redirect("/login?next=/dashboard");
   }
 
-  if (!ctx.profile.phone || !ctx.profile.district) {
+  if (ctx.profile.role !== "admin" && (!ctx.profile.phone || !ctx.profile.district)) {
     redirect("/onboarding");
   }
 

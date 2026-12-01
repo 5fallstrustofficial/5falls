@@ -71,9 +71,13 @@ function LoginFormContent() {
       const res = await fetch("/api/auth/profile");
       if (res.ok) {
         const { profile } = (await res.json()) as {
-          profile?: { phone?: string | null; district?: string | null };
+          profile?: {
+            role?: string | null;
+            phone?: string | null;
+            district?: string | null;
+          };
         };
-        if (!profile?.phone || !profile?.district) {
+        if (profile?.role !== "admin" && (!profile?.phone || !profile?.district)) {
           router.push("/onboarding");
           router.refresh();
           return;
