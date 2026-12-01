@@ -116,8 +116,8 @@ export function WordmarkFooter({
         <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <div>
             {isTamil
-              ? `© 2026 ஐந்தருவி மகளிர் நல அறக்கட்டளை. அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.`
-              : `© 2026 ${SITE_METADATA.name}. All rights reserved.`}
+              ? `© 2026 LenZen. அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.`
+              : `© 2026 LenZen. All rights reserved.`}
           </div>
           <div className="flex items-center gap-4">
             <span className="text-sky-tint font-medium">{bottomBadge}</span>
