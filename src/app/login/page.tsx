@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2, LogIn, Mail, Lock, AlertCircle } from "lucide-react";
 import AuthSplitShell, { GoogleOAuthIcon } from "@/components/AuthSplitShell";
-import { createClient } from "@/lib/supabase/client";
+import { ensureBrowserClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/context/LanguageContext";
 
 function LoginFormContent() {
@@ -32,7 +32,7 @@ function LoginFormContent() {
     setError(null);
     setOauthLoading(true);
     try {
-      const supabase = createClient();
+      const supabase = await ensureBrowserClient();
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -55,7 +55,7 @@ function LoginFormContent() {
     setLoading(true);
 
     try {
-      const supabase = createClient();
+      const supabase = await ensureBrowserClient();
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,

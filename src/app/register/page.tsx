@@ -15,7 +15,7 @@ import AuthSplitShell, { GoogleOAuthIcon } from "@/components/AuthSplitShell";
 import MemberDetailsFormFields, {
   type MemberFormValues,
 } from "@/components/MemberDetailsFormFields";
-import { createClient } from "@/lib/supabase/client";
+import { ensureBrowserClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/context/LanguageContext";
 
 const INITIAL_VALUES: MemberFormValues = {
@@ -64,7 +64,7 @@ export default function RegisterPage() {
     setError(null);
     setOauthLoading(true);
     try {
-      const supabase = createClient();
+      const supabase = await ensureBrowserClient();
       const { error: oauthErr } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
@@ -124,7 +124,7 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      const supabase = createClient();
+      const supabase = await ensureBrowserClient();
       const metadataPayload = {
         full_name: values.fullName.trim(),
         phone: cleanedPhone,
