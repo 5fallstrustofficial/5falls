@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import SmoothScroll from "@/components/SmoothScroll";
+import GoogleAnalyticsTag from "@/components/GoogleAnalyticsTag";
 import { SITE_URL } from "@/lib/seo";
 import { SITE_METADATA } from "@/data/siteData";
 
@@ -97,6 +98,7 @@ export default function RootLayout({
           }}
         />
         <SmoothScroll />
+        <GoogleAnalyticsTag />
         <LanguageProvider>{children}</LanguageProvider>
       </body>
     </html>

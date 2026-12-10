@@ -32,6 +32,7 @@ export function WordmarkFooter({
     { label: isTamil ? "நிதி திரட்டல்" : "Crowdfunding", href: "/crowdfunding" },
     { label: t("nav.donate"), href: "/donate" },
     { label: t("nav.contact"), href: "/contact" },
+    { label: isTamil ? "தனியுரிமைக் கொள்கை" : "Privacy Policy", href: "/privacy" },
     { label: isTamil ? "உறுப்பினர் தளம்" : "Member Portal", href: "/dashboard" },
     { label: isTamil ? "உள்நுழைவு / பதிவு" : "Sign In / Register", href: "/login" },
   ];

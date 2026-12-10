@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/crowdfunding",
     "/donate",
     "/contact",
+    "/privacy",
   ];
   return paths.map((path) => ({ url: `${SITE_URL}${path}` }));
 }

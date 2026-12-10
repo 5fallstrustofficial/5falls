@@ -21,6 +21,8 @@ import type { GalleryItem } from "@/data/galleryData";
 import type { UpdatePost } from "@/data/siteData";
 import type { PersonRecord } from "@/types/portal";
 import { matchesDateRange } from "@/lib/dateRange";
+import AnalyticsPanel from "@/components/AnalyticsPanel";
+import SearchConsolePanel from "@/components/SearchConsolePanel";
 
 interface AnnouncementSummary {
   id: number;
@@ -325,6 +327,10 @@ export default function DashboardOverview({ name }: { name: string }) {
           </div>
         )}
       </section>
+
+      <AnalyticsPanel days={period} />
+
+      <SearchConsolePanel days={period} />
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {[
