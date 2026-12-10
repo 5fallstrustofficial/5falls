@@ -15,8 +15,9 @@ function Row({ tiles, speed, reverse }: { tiles: Tile[]; speed: number; reverse?
     <div className="flex shrink-0 gap-[clamp(0.6rem,1.2vw,1.1rem)] pr-[clamp(0.6rem,1.2vw,1.1rem)]" aria-hidden={hidden}>
       {tiles.map((t, i) => (
         <figure key={i} className="m-0 h-full shrink-0 overflow-hidden rounded-[0.65rem] bg-foreground/30" style={{ aspectRatio: t.ratio ?? 1.4 }}>
+          {/* Not lazy: phones can skip lazy images inside a tilted, moving row, leaving gaps */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={t.src} alt="" draggable={false} loading="lazy" className="size-full object-cover" />
+          <img src={t.src} alt="" draggable={false} decoding="async" fetchPriority="low" className="size-full object-cover" />
         </figure>
       ))}
     </div>
