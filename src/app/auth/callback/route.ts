@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, isAdminEmail } from "@/lib/supabase/admin";
-
-function resolveSafeRedirect(nextParam: string | null): string {
-  if (!nextParam || !nextParam.startsWith("/") || nextParam.startsWith("//")) {
-    return "/dashboard";
-  }
-  return nextParam;
-}
+import { resolveSafeRedirect } from "@/lib/safeRedirect";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -40,12 +34,14 @@ export async function GET(request: Request) {
     const admin = createAdminClient();
     const { data: profile } = await admin
       .from("profiles")
-      .select("phone, district, payment_completed")
+      .select("phone, district")
       .eq("id", user.id)
       .maybeSingle();
 
-    // Ensure ADMIN_EMAILS are promoted cleanly
-    if (isAdminEmail(user.email)) {
+    // Ensure ADMIN_EMAILS are promoted cleanly (confirmed addresses only)
+    const isConfiguredAdmin =
+      Boolean(user.email_confirmed_at) && isAdminEmail(user.email);
+    if (isConfiguredAdmin) {
       await admin
         .from("user_roles")
         .upsert({ user_id: user.id, role: "admin" }, { onConflict: "user_id" });
@@ -57,7 +53,7 @@ export async function GET(request: Request) {
       .eq("user_id", user.id)
       .maybeSingle();
 
-    const isAdmin = isAdminEmail(user.email) || roleRow?.role === "admin";
+    const isAdmin = isConfiguredAdmin || roleRow?.role === "admin";
 
     const phone =
       profile?.phone ?? (typeof meta.phone === "string" ? meta.phone : null);
@@ -67,8 +63,6 @@ export async function GET(request: Request) {
     if (!isAdmin && (!phone || !district)) {
       // First-time Google OAuth sign-ups still need Phone Number & District
       targetPath = "/onboarding";
-    } else if (!profile?.payment_completed && !isAdmin) {
-      targetPath = "/register/payment";
     }
   } catch {
     // If schema isn't migrated yet, let onboarding/dashboard handle cleanly

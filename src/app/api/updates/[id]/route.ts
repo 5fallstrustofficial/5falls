@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
 
+const BUCKET = "updates-media";
+
+function extractBucketObjectPath(publicUrl: string): string | null {
+  const marker = `/storage/v1/object/public/${BUCKET}/`;
+  const idx = publicUrl.indexOf(marker);
+  if (idx === -1) return null;
+  return decodeURIComponent(publicUrl.slice(idx + marker.length));
+}
+
 function formatDisplayDate(isoDate: string): string {
   const parsed = new Date(`${isoDate}T00:00:00`);
   if (Number.isNaN(parsed.getTime())) return isoDate;
@@ -136,10 +145,32 @@ export async function DELETE(
   }
 
   const admin = createAdminClient();
+  const { data: existing } = await admin
+    .from("field_updates")
+    .select("images, video")
+    .eq("id", updateId)
+    .maybeSingle();
+
   const { error } = await admin.from("field_updates").delete().eq("id", updateId);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  // Remove uploaded media so it stops counting against the storage quota
+  if (existing) {
+    const images = Array.isArray(existing.images)
+      ? (existing.images as { src?: string }[])
+      : [];
+    const video = existing.video as { src?: string; poster?: string } | null;
+    const paths = [...images.map((i) => i?.src), video?.src, video?.poster]
+      .filter((u): u is string => typeof u === "string")
+      .map(extractBucketObjectPath)
+      .filter((p): p is string => Boolean(p));
+
+    if (paths.length > 0) {
+      await admin.storage.from(BUCKET).remove(paths);
+    }
   }
 
   return NextResponse.json({ ok: true });

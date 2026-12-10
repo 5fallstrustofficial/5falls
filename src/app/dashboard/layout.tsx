@@ -2,8 +2,10 @@ import React from "react";
 import { redirect } from "next/navigation";
 import { getAuthSessionContext } from "@/lib/supabase/session";
 import AnnouncementsDashboard from "@/components/AnnouncementsDashboard";
+import { privateMetadata } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
+export const metadata = privateMetadata("Dashboard");
 
 export default async function DashboardLayout({
   children,

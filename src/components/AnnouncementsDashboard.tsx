@@ -32,12 +32,17 @@ import {
   Image as ImageIcon,
   UserCheck,
   HandHeart,
+  LayoutDashboard,
 } from "lucide-react";
 import type { MemberProfile } from "@/lib/supabase/session";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/context/LanguageContext";
+import { can, canViewPeople } from "@/lib/permissions";
+import DateRangeFilter from "@/components/DateRangeFilter";
+import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 import NewAnnouncementModal from "@/components/NewAnnouncementModal";
 import PeopleTab from "@/components/PeopleTab";
+import DashboardOverview from "@/components/DashboardOverview";
 import AccessControlTab from "@/components/AccessControlTab";
 import UpdatesTab from "@/components/UpdatesTab";
 import GalleryTab from "@/components/GalleryTab";
@@ -104,10 +109,10 @@ function getInitials(name: string): string {
 
 export default function AnnouncementsDashboard({
   initialProfile,
-  initialTab = "announcements",
+  initialTab = "overview",
 }: {
   initialProfile: MemberProfile;
-  initialTab?: "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control";
+  initialTab?: "overview" | "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control";
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -120,6 +125,7 @@ export default function AnnouncementsDashboard({
   const [schemaMissing, setSchemaMissing] = useState(!initialProfile.schemaReady);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange>(ALL_TIME);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
 
@@ -134,17 +140,23 @@ export default function AnnouncementsDashboard({
   const [sqlCopied, setSqlCopied] = useState(false);
 
   const isAdmin = initialProfile.role === "admin";
+  const canPeople = canViewPeople(initialProfile);
+  const canCreate = can(initialProfile, "announcements", "create");
+  const canPin = can(initialProfile, "announcements", "publish");
+  const canDelete = can(initialProfile, "announcements", "delete");
+  const canEmail = can(initialProfile, "announcements", "send_email");
 
-  const activeTab: "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control" = useMemo(() => {
+  const activeTab: "overview" | "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control" = useMemo(() => {
+    if (canPeople && pathname?.startsWith("/dashboard/people")) return "people";
     if (!isAdmin) return "announcements";
+    if (pathname?.startsWith("/dashboard/announcements")) return "announcements";
     if (pathname?.startsWith("/dashboard/updates")) return "updates";
     if (pathname?.startsWith("/dashboard/gallery")) return "gallery";
     if (pathname?.startsWith("/dashboard/team")) return "team";
     if (pathname?.startsWith("/dashboard/crowdfunding")) return "crowdfunding";
-    if (pathname?.startsWith("/dashboard/people")) return "people";
     if (pathname?.startsWith("/dashboard/access-control")) return "access_control";
     return initialTab;
-  }, [pathname, isAdmin, initialTab]);
+  }, [pathname, isAdmin, canPeople, initialTab]);
 
   const [visitedTabs, setVisitedTabs] = useState<Set<string>>(() => new Set([activeTab]));
   const announcementsFetchedRef = useRef(false);
@@ -156,7 +168,7 @@ export default function AnnouncementsDashboard({
   const [rolesSchemaNeedsUpdate, setRolesSchemaNeedsUpdate] = useState(false);
 
   const fetchPeopleAndRoles = async () => {
-    if (!isAdmin) return;
+    if (!canPeople) return;
     setPeopleLoading(true);
     try {
       const [pRes, rRes] = await Promise.all([
@@ -220,7 +232,10 @@ export default function AnnouncementsDashboard({
       return next;
     });
 
-    if (!isAdmin && pathname && pathname !== "/dashboard") {
+    const allowedPath =
+      pathname === "/dashboard" ||
+      (canPeople && pathname?.startsWith("/dashboard/people"));
+    if (!isAdmin && pathname && !allowedPath) {
       router.replace("/dashboard");
       return;
     }
@@ -231,7 +246,6 @@ export default function AnnouncementsDashboard({
     }
 
     if (
-      isAdmin &&
       (activeTab === "people" || activeTab === "access_control") &&
       !peopleFetchedRef.current
     ) {
@@ -255,20 +269,20 @@ export default function AnnouncementsDashboard({
 
   const filteredAnnouncements = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const list = q
-      ? announcements.filter(
-          (a) =>
-            a.title.toLowerCase().includes(q) ||
-            a.description.toLowerCase().includes(q) ||
-            a.author_name.toLowerCase().includes(q)
-        )
-      : announcements;
+    const list = announcements.filter(
+      (a) =>
+        matchesDateRange(a.created_at, dateRange) &&
+        (!q ||
+          a.title.toLowerCase().includes(q) ||
+          a.description.toLowerCase().includes(q) ||
+          a.author_name.toLowerCase().includes(q))
+    );
 
-    return [...list].sort((a, b) => {
+    return list.sort((a, b) => {
       if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1;
       return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
     });
-  }, [announcements, searchQuery]);
+  }, [announcements, searchQuery, dateRange]);
 
   const handleSignOut = async () => {
     const supabase = createClient();
@@ -321,7 +335,7 @@ export default function AnnouncementsDashboard({
   };
 
   const handleTogglePin = async (item: AnnouncementItem) => {
-    if (!isAdmin) return;
+    if (!canPin) return;
     setPinUpdating((prev) => ({ ...prev, [item.id]: true }));
     try {
       const nextPinned = !item.is_pinned;
@@ -345,7 +359,7 @@ export default function AnnouncementsDashboard({
   };
 
   const handleDeleteAnnouncement = async (id: number) => {
-    if (!isAdmin) return;
+    if (!canDelete) return;
     setDeletingId(id);
     try {
       const res = await fetch(`/api/announcements/${id}`, {
@@ -446,8 +460,23 @@ export default function AnnouncementsDashboard({
             <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-mute">
               {isTamil ? "பணியிடம்" : "Workspace"}
             </div>
+            {isAdmin && (
+              <Link
+                href="/dashboard"
+                onClick={() => setMobileNavOpen(false)}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  activeTab === "overview"
+                    ? "bg-primary/10 text-primary border border-primary/20"
+                    : "text-ink-slate hover:bg-[#f1f4f8] hover:text-ink border border-transparent"
+                }`}
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                <span>{isTamil ? "முகப்புப் பலகை" : "Dashboard"}</span>
+              </Link>
+            )}
+
             <Link
-              href="/dashboard"
+              href={isAdmin ? "/dashboard/announcements" : "/dashboard"}
               onClick={() => setMobileNavOpen(false)}
               className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
                 activeTab === "announcements"
@@ -531,7 +560,7 @@ export default function AnnouncementsDashboard({
             )}
           </div>
 
-          {isAdmin && (
+          {canPeople && (
             <div className="space-y-1">
               <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-mute">
                 Verification
@@ -556,6 +585,7 @@ export default function AnnouncementsDashboard({
                 )}
               </Link>
 
+              {isAdmin && (
               <Link
                 href="/dashboard/access-control"
                 onClick={() => setMobileNavOpen(false)}
@@ -570,6 +600,7 @@ export default function AnnouncementsDashboard({
                   <span>Access control</span>
                 </span>
               </Link>
+              )}
             </div>
           )}
         </div>
@@ -791,6 +822,11 @@ export default function AnnouncementsDashboard({
             </div>
           )}
 
+          {/* Tab: Overview (Admins only, reloads each visit so numbers stay fresh) */}
+          {isAdmin && activeTab === "overview" && (
+            <DashboardOverview name={initialProfile.full_name} />
+          )}
+
           {/* Tab: Updates (Admins only, keep-alive once visited) */}
           {isAdmin && visitedTabs.has("updates") && (
             <div className={activeTab === "updates" ? "block" : "hidden"}>
@@ -820,7 +856,7 @@ export default function AnnouncementsDashboard({
           )}
 
           {/* Tab: People (Admins only, keep-alive once visited) */}
-          {isAdmin && visitedTabs.has("people") && (
+          {canPeople && visitedTabs.has("people") && (
             <div className={activeTab === "people" ? "block" : "hidden"}>
               <PeopleTab
                 people={people}
@@ -865,7 +901,7 @@ export default function AnnouncementsDashboard({
               </p>
             </div>
 
-            {isAdmin && (
+            {canCreate && (
               <button
                 type="button"
                 onClick={() => setIsNewModalOpen(true)}
@@ -875,6 +911,10 @@ export default function AnnouncementsDashboard({
                 <span>{isTamil ? "புதிய அறிவிப்பு" : "New announcement"}</span>
               </button>
             )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <DateRangeFilter value={dateRange} onChange={setDateRange} />
           </div>
 
           {/* Announcements Feed */}
@@ -889,8 +929,8 @@ export default function AnnouncementsDashboard({
                 <Megaphone className="w-6 h-6" />
               </div>
               <h3 className="text-base font-bold text-ink">
-                {searchQuery
-                  ? "No announcements match your search"
+                {searchQuery || dateRange.preset !== "all"
+                  ? "No announcements match your filters"
                   : isTamil
                   ? "இதுவரை அறிவிப்புகள் இல்லை"
                   : "No announcements published yet"}
@@ -900,7 +940,7 @@ export default function AnnouncementsDashboard({
                   ? "Click '+ New announcement' to broadcast an update and optionally send email notifications to every registered user."
                   : "Official Trust updates and lake restoration notices posted by administrators will appear right here."}
               </p>
-              {isAdmin && !searchQuery && (
+              {canCreate && !searchQuery && dateRange.preset === "all" && (
                 <div className="pt-2">
                   <button
                     type="button"
@@ -982,8 +1022,9 @@ export default function AnnouncementsDashboard({
                     </div>
 
                     {/* Admin Controls: Pin & Delete */}
-                    {isAdmin && (
+                    {(canPin || canDelete) && (
                       <div className="flex items-center gap-1.5 shrink-0">
+                        {canPin && (
                         <button
                           type="button"
                           disabled={Boolean(pinUpdating[item.id])}
@@ -1001,8 +1042,9 @@ export default function AnnouncementsDashboard({
                           />
                           <span>{item.is_pinned ? "Pinned" : "Pin"}</span>
                         </button>
+                        )}
 
-                        {confirmDeleteId === item.id ? (
+                        {!canDelete ? null : confirmDeleteId === item.id ? (
                           <div className="inline-flex items-center gap-1 bg-red-50 border border-red-200 rounded-full p-0.5 pl-2.5">
                             <span className="text-[11px] font-semibold text-red-700">
                               Delete?
@@ -1055,7 +1097,7 @@ export default function AnnouncementsDashboard({
                         </div>
                         {item.comments.map((comment) => {
                           const canDeleteComment =
-                            isAdmin || comment.user_id === initialProfile.id;
+                            canDelete || comment.user_id === initialProfile.id;
                           return (
                             <div
                               key={comment.id}
@@ -1148,6 +1190,9 @@ export default function AnnouncementsDashboard({
 
       {/* Create Announcement Modal (Admins only) */}
       <NewAnnouncementModal
+        canPin={canPin}
+        canEmail={canEmail}
+        canChooseRecipients={canPeople}
         isOpen={isNewModalOpen}
         onClose={() => setIsNewModalOpen(false)}
         registeredUserCount={registeredUserCount}

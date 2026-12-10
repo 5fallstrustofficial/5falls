@@ -64,22 +64,17 @@ export const PERMISSION_AREAS: {
   {
     key: "announcements",
     label: "Announcements",
-    actions: ["view", "create", "edit", "delete", "publish", "send_email"],
+    actions: ["create", "publish", "delete", "send_email"],
   },
   {
     key: "people",
     label: "People & Members",
-    actions: ["view", "create", "edit", "delete", "bulk_upload"],
+    actions: ["view", "create", "delete", "bulk_upload"],
   },
   {
     key: "verification",
     label: "Verification & Payments",
     actions: ["view", "verify", "edit"],
-  },
-  {
-    key: "access_control",
-    label: "Access control",
-    actions: ["view", "create", "edit", "delete"],
   },
 ];
 

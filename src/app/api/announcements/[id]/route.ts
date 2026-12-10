@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { can } from "@/lib/permissions";
 
 export async function PATCH(
   request: Request,
@@ -10,9 +11,9 @@ export async function PATCH(
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (ctx.profile.role !== "admin") {
+  if (!can(ctx.profile, "announcements", "publish")) {
     return NextResponse.json(
-      { error: "Only administrators can pin or update announcements." },
+      { error: "You don't have permission to pin announcements." },
       { status: 403 }
     );
   }
@@ -54,9 +55,9 @@ export async function DELETE(
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (ctx.profile.role !== "admin") {
+  if (!can(ctx.profile, "announcements", "delete")) {
     return NextResponse.json(
-      { error: "Only administrators can delete announcements." },
+      { error: "You don't have permission to delete announcements." },
       { status: 403 }
     );
   }

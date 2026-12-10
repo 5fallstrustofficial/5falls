@@ -4,7 +4,7 @@
 
 create table if not exists public.announcements (
   id bigint generated always as identity primary key,
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid references auth.users(id) on delete set null,
   author_name text not null,
   title text not null,
   description text not null,

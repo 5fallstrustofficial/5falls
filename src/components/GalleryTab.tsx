@@ -19,6 +19,8 @@ import {
   Pin,
 } from "lucide-react";
 import type { GalleryItem } from "@/data/galleryData";
+import DateRangeFilter from "@/components/DateRangeFilter";
+import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 import type { StaticMediaStats } from "@/data/staticMediaStats";
 
 interface GalleryTabProps {
@@ -61,6 +63,7 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<"all" | "image" | "video">("all");
   const [sourceFilter, setSourceFilter] = useState<"all" | "supabase" | "static">("all");
+  const [dateRange, setDateRange] = useState<DateRange>(ALL_TIME);
   const [sortBy, setSortBy] = useState<"default" | "az" | "za">("default");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -136,21 +139,23 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
       if (sourceFilter === "supabase" && !isSupa) return false;
       if (sourceFilter === "static" && isSupa) return false;
       if (q && !`${i.title} ${i.src}`.toLowerCase().includes(q)) return false;
+      if (!matchesDateRange(i.createdAt, dateRange)) return false;
       return true;
     });
     if (sortBy === "az") return [...list].sort((a, b) => a.title.localeCompare(b.title));
     if (sortBy === "za") return [...list].sort((a, b) => b.title.localeCompare(a.title));
     return [...list].sort((a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0));
-  }, [items, search, categoryFilter, typeFilter, sourceFilter, sortBy]);
+  }, [items, search, categoryFilter, typeFilter, sourceFilter, dateRange, sortBy]);
 
   const hasFilters =
-    categoryFilter !== "all" || typeFilter !== "all" || sourceFilter !== "all" || search.trim() !== "" || sortBy !== "default";
+    categoryFilter !== "all" || typeFilter !== "all" || sourceFilter !== "all" || search.trim() !== "" || dateRange.preset !== "all" || sortBy !== "default";
 
   const resetFilters = () => {
     setSearch("");
     setCategoryFilter("all");
     setTypeFilter("all");
     setSourceFilter("all");
+    setDateRange(ALL_TIME);
     setSortBy("default");
   };
 
@@ -558,6 +563,8 @@ export default function GalleryTab({ onToast }: GalleryTabProps) {
               <option value="supabase">Supabase Storage</option>
               <option value="static">GitHub / Static</option>
             </select>
+
+            <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
             <select
               value={sortBy}

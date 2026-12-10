@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient, isAdminEmail } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { can, canViewPeople } from "@/lib/permissions";
 import { sendInviteEmailBatch } from "@/lib/email/resend";
 import type { PersonRecord } from "@/types/portal";
 
@@ -9,7 +10,7 @@ export async function GET() {
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (ctx.profile.role !== "admin") {
+  if (!canViewPeople(ctx.profile)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -144,9 +145,6 @@ export async function POST(request: Request) {
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (ctx.profile.role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
 
   try {
     const body = (await request.json()) as {
@@ -159,6 +157,11 @@ export async function POST(request: Request) {
       role?: string;
       invites?: { email: string; name?: string }[];
     };
+
+    const neededAction = body.mode === "bulk_invite" ? "bulk_upload" : "create";
+    if (!can(ctx.profile, "people", neededAction)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const { origin } = new URL(request.url);
     const forwardedHost = request.headers.get("x-forwarded-host");
@@ -262,6 +265,17 @@ export async function POST(request: Request) {
         return NextResponse.json(
           { error: "Password must be at least 6 characters." },
           { status: 400 }
+        );
+      }
+
+      // Only admins may create accounts that carry any elevated access
+      if (
+        ctx.profile.role !== "admin" &&
+        (assignedRole !== "volunteer" || isAdminEmail(email))
+      ) {
+        return NextResponse.json(
+          { error: "Only administrators can create accounts with this role." },
+          { status: 403 }
         );
       }
 

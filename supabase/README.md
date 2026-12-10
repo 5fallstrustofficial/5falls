@@ -13,6 +13,7 @@ The PostgreSQL schema for **Five Falls Women's Welfare Trust** is factorized int
 | 7 | [07_gallery.sql](schemas/07_gallery.sql) | `gallery_items` table, public read / admin write RLS, and `gallery-media` storage bucket |
 | 8 | [08_team.sql](schemas/08_team.sql) | `team_members` table, public read / admin write RLS, and `team-media` storage bucket |
 | 9 | [09_crowdfunding.sql](schemas/09_crowdfunding.sql) | `crowdfunding_campaigns` table, public read / admin write RLS, and `crowdfunding-media` storage bucket |
+| 10 | [10_security_fixes.sql](schemas/10_security_fixes.sql) | Blocks client writes to `profiles`, keeps announcements when an author is deleted, one-time sample content |
 
 ## Running in Supabase SQL Editor
-Run files `01` through `09` in numeric order inside **Supabase Dashboard → SQL Editor** (each file is idempotent and safe to re-run).
+Run files `01` through `10` in numeric order inside **Supabase Dashboard → SQL Editor** (each file is idempotent and safe to re-run).

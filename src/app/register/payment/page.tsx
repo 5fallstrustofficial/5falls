@@ -29,6 +29,7 @@ function RegistrationPaymentContent() {
   const [paymentRef, setPaymentRef] = useState("");
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleCopyUpi = () => {
     navigator.clipboard.writeText(SITE_METADATA.upi.id);
@@ -38,16 +39,27 @@ function RegistrationPaymentContent() {
 
   const handleContinue = async (skipPayment = false) => {
     setSubmitting(true);
+    setError(null);
     try {
       if (!pendingVerification) {
-        await fetch("/api/auth/profile", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            paymentCompleted: true,
-            paymentReference: skipPayment ? "" : paymentRef.trim() || selectedTier,
-          }),
-        });
+        // Only record the reference; an admin confirms the payment in the People tab.
+        if (!skipPayment) {
+          const res = await fetch("/api/auth/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              paymentReference: paymentRef.trim() || selectedTier,
+            }),
+          });
+          if (!res.ok) {
+            setError(
+              isTamil
+                ? "சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்."
+                : "Could not save your payment reference. Please try again."
+            );
+            return;
+          }
+        }
         router.push("/dashboard");
         router.refresh();
         return;
@@ -219,6 +231,18 @@ function RegistrationPaymentContent() {
               </div>
 
               <div className="space-y-3 pt-4 border-t border-[#dce2ea]">
+                {error && (
+                  <p role="alert" className="text-xs font-semibold text-red-600">
+                    {error}
+                  </p>
+                )}
+                {!pendingVerification && (
+                  <p className="text-xs text-ink-steel">
+                    {isTamil
+                      ? "அறக்கட்டளை உங்கள் கட்டணத்தைச் சரிபார்த்த பிறகு உறுப்பினர் நிலை செயல்படும்."
+                      : "Membership starts once the Trust has verified your payment."}
+                  </p>
+                )}
                 <button
                   type="button"
                   disabled={submitting}
@@ -236,8 +260,8 @@ function RegistrationPaymentContent() {
                         ? "கட்டணம் செலுத்திய பின் உள்நுழையவும்"
                         : "I've Paid · Go to Sign In"
                       : isTamil
-                      ? "கட்டணத்தை உறுதிசெய்து டாஷ்போர்டுக்குச் செல்லவும்"
-                      : "Confirm & Go to Dashboard"}
+                      ? "சரிபார்ப்புக்கு அனுப்பி டாஷ்போர்டுக்குச் செல்லவும்"
+                      : "I've Paid · Submit for Verification"}
                   </span>
                   <ArrowRight className="w-4 h-4" />
                 </button>

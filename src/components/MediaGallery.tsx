@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { Play, Eye, Search, RotateCcw, Pin } from "lucide-react";
 import { DEFAULT_GALLERY_ITEMS, type GalleryItem } from "@/data/galleryData";
+import DateRangeFilter from "@/components/DateRangeFilter";
+import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 
 interface MediaGalleryProps {
   onOpenVideo: (src: string, title: string) => void;
@@ -19,6 +21,7 @@ export default function MediaGallery({
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [mediaTypeFilter, setMediaTypeFilter] = useState<"all" | "image" | "video">("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [dateRange, setDateRange] = useState<DateRange>(ALL_TIME);
   const [sortBy, setSortBy] = useState<"default" | "az" | "za">("default");
   const [items, setItems] = useState<GalleryItem[]>(DEFAULT_GALLERY_ITEMS);
 
@@ -26,7 +29,7 @@ export default function MediaGallery({
     fetch("/api/gallery")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { items?: GalleryItem[] } | null) => {
-        if (data?.items && data.items.length > 0) {
+        if (data?.items) {
           setItems(data.items);
         }
       })
@@ -52,20 +55,22 @@ export default function MediaGallery({
       if (activeCategory !== "all" && item.category !== activeCategory) return false;
       if (mediaTypeFilter !== "all" && item.type !== mediaTypeFilter) return false;
       if (q && !item.title.toLowerCase().includes(q)) return false;
+      if (!matchesDateRange(item.createdAt, dateRange)) return false;
       return true;
     });
     if (sortBy === "az") return [...list].sort((a, b) => a.title.localeCompare(b.title));
     if (sortBy === "za") return [...list].sort((a, b) => b.title.localeCompare(a.title));
     return [...list].sort((a, b) => (b.is_pinned ? 1 : 0) - (a.is_pinned ? 1 : 0));
-  }, [items, activeCategory, mediaTypeFilter, searchQuery, sortBy]);
+  }, [items, activeCategory, mediaTypeFilter, searchQuery, dateRange, sortBy]);
 
   const hasActiveFilter =
-    activeCategory !== "all" || mediaTypeFilter !== "all" || searchQuery.trim() !== "" || sortBy !== "default";
+    activeCategory !== "all" || mediaTypeFilter !== "all" || searchQuery.trim() !== "" || dateRange.preset !== "all" || sortBy !== "default";
 
   const resetFilters = () => {
     setActiveCategory("all");
     setMediaTypeFilter("all");
     setSearchQuery("");
+    setDateRange(ALL_TIME);
     setSortBy("default");
   };
 
@@ -108,6 +113,8 @@ export default function MediaGallery({
                 <option value="image">Photos Only</option>
                 <option value="video">Videos Only</option>
               </select>
+
+              <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
               <select
                 value={sortBy}

@@ -21,6 +21,8 @@ import {
 } from "lucide-react";
 import type { PersonRecord, RoleRecord } from "@/types/portal";
 import { TAMIL_NADU_DISTRICTS } from "@/data/districts";
+import DateRangeFilter from "@/components/DateRangeFilter";
+import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 
 interface PeopleTabProps {
   people: PersonRecord[];
@@ -60,6 +62,7 @@ export default function PeopleTab({
 }: PeopleTabProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
+  const [dateRange, setDateRange] = useState<DateRange>(ALL_TIME);
   const [openMenu, setOpenMenu] = useState<{
     person: PersonRecord;
     top: number;
@@ -115,6 +118,7 @@ export default function PeopleTab({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return people.filter((p) => {
+      if (!matchesDateRange(p.created_at, dateRange)) return false;
       if (filter === "volunteer" && p.role !== "volunteer") return false;
       if (filter === "member" && p.role !== "member") return false;
       if (filter === "verified" && !p.is_verified) return false;
@@ -128,7 +132,7 @@ export default function PeopleTab({
         (p.district ?? "").toLowerCase().includes(q)
       );
     });
-  }, [people, search, filter]);
+  }, [people, search, filter, dateRange]);
 
   const parsedBulkInvites = useMemo(() => {
     const lines = bulkText
@@ -462,6 +466,11 @@ export default function PeopleTab({
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-ink-steel">Registered:</span>
+        <DateRangeFilter value={dateRange} onChange={setDateRange} />
+      </div>
+
       {/* People Table Card */}
       <div className="bg-white rounded-modal border border-[#dce2ea] shadow-2xs overflow-visible">
         {loading ? (
@@ -566,6 +575,11 @@ export default function PeopleTab({
                               {person.payment_completed ? "Paid (Member)" : "Unpaid (Volunteer)"}
                             </span>
                           </span>
+                          {!person.payment_completed && person.payment_reference && (
+                            <span className="text-[11px] font-semibold text-amber-700">
+                              To verify: {person.payment_reference}
+                            </span>
+                          )}
                           <span className="text-[11px] text-ink-mute">
                             {person.last_sign_in_at
                               ? `Last sign-in ${new Date(

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient, isAdminEmail } from "@/lib/supabase/admin";
+import type { RolePermissions } from "@/types/portal";
 
 export interface MemberProfile {
   id: string;
@@ -10,6 +11,8 @@ export interface MemberProfile {
   payment_completed: boolean;
   payment_reference: string | null;
   role: "admin" | "member";
+  /** Permissions of the user's assigned role (admins implicitly have all). */
+  permissions?: Partial<RolePermissions>;
   schemaReady: boolean;
 }
 
@@ -18,6 +21,26 @@ export interface AuthSessionContext {
   email: string;
   fullName: string;
   profile: MemberProfile;
+}
+
+async function loadPermissions(
+  admin: ReturnType<typeof createAdminClient>,
+  roleSlug: string,
+  paid: boolean
+): Promise<Partial<RolePermissions>> {
+  // Member vs Volunteer follows payment status, matching the People tab
+  const slug =
+    roleSlug === "member" || roleSlug === "volunteer"
+      ? paid
+        ? "member"
+        : "volunteer"
+      : roleSlug;
+  const { data } = await admin
+    .from("custom_roles")
+    .select("permissions")
+    .eq("slug", slug)
+    .maybeSingle();
+  return (data?.permissions as Partial<RolePermissions> | undefined) ?? {};
 }
 
 /**
@@ -46,8 +69,12 @@ export async function getAuthSessionContext(): Promise<AuthSessionContext | null
     email.split("@")[0] ||
     "Member";
 
-  let role: "admin" | "member" =
-    appMeta.role === "admin" || isAdminEmail(email) ? "admin" : "member";
+  // ADMIN_EMAILS only counts once the address has been confirmed
+  const isConfiguredAdmin =
+    appMeta.role === "admin" ||
+    (Boolean(user?.email_confirmed_at) && isAdminEmail(email));
+  let role: "admin" | "member" = isConfiguredAdmin ? "admin" : "member";
+  let roleSlug = "volunteer";
   let schemaReady = true;
 
   try {
@@ -70,7 +97,9 @@ export async function getAuthSessionContext(): Promise<AuthSessionContext | null
         schemaReady = false;
       }
     } else {
-      if ((appMeta.role === "admin" || isAdminEmail(email)) && roleRow?.role !== "admin") {
+      if (roleRow?.role) roleSlug = roleRow.role;
+
+      if (isConfiguredAdmin && roleRow?.role !== "admin") {
         await admin
           .from("user_roles")
           .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id" });
@@ -80,7 +109,10 @@ export async function getAuthSessionContext(): Promise<AuthSessionContext | null
       } else if (!roleRow) {
         await admin
           .from("user_roles")
-          .upsert({ user_id: userId, role }, { onConflict: "user_id" });
+          .upsert(
+            { user_id: userId, role: role === "admin" ? "admin" : "volunteer" },
+            { onConflict: "user_id" }
+          );
       }
     }
 
@@ -123,6 +155,7 @@ export async function getAuthSessionContext(): Promise<AuthSessionContext | null
           profile: {
             ...inserted,
             role,
+            permissions: await loadPermissions(admin, roleSlug, inserted.payment_completed),
             schemaReady,
           },
         };
@@ -135,6 +168,7 @@ export async function getAuthSessionContext(): Promise<AuthSessionContext | null
         profile: {
           ...profileRow,
           role,
+          permissions: await loadPermissions(admin, roleSlug, profileRow.payment_completed),
           schemaReady,
         },
       };

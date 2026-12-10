@@ -35,6 +35,14 @@ export async function POST(request: Request) {
       );
     }
 
+    const maxBytes = isVideo ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      return NextResponse.json(
+        { error: `File exceeds ${isVideo ? "50 MB" : "10 MB"} limit.` },
+        { status: 400 }
+      );
+    }
+
     const admin = createAdminClient();
 
     // Ensure public bucket exists cleanly

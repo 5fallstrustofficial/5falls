@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { canViewPeople } from "@/lib/permissions";
 import { DEFAULT_SYSTEM_ROLES, type RolePermissions } from "@/types/portal";
 
 export async function GET() {
@@ -8,7 +9,7 @@ export async function GET() {
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (ctx.profile.role !== "admin") {
+  if (!canViewPeople(ctx.profile)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

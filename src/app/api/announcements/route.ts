@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { can, canViewPeople } from "@/lib/permissions";
 import { sendAnnouncementEmailBatch } from "@/lib/email/resend";
 
 export async function GET() {
@@ -77,9 +78,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (ctx.profile.role !== "admin") {
+  if (!can(ctx.profile, "announcements", "create")) {
     return NextResponse.json(
-      { error: "Only administrators can publish announcements." },
+      { error: "You don't have permission to publish announcements." },
       { status: 403 }
     );
   }
@@ -107,6 +108,23 @@ export async function POST(request: Request) {
           )
         )
       : [];
+
+    if (isPinned && !can(ctx.profile, "announcements", "publish")) {
+      return NextResponse.json(
+        { error: "You don't have permission to pin announcements." },
+        { status: 403 }
+      );
+    }
+    if (
+      sendEmail &&
+      (!can(ctx.profile, "announcements", "send_email") ||
+        (hasCustomRecipients && !canViewPeople(ctx.profile)))
+    ) {
+      return NextResponse.json(
+        { error: "You don't have permission to send this email." },
+        { status: 403 }
+      );
+    }
 
     if (!title || !description) {
       return NextResponse.json(

@@ -29,7 +29,6 @@ interface ProfileBody {
   workLocation?: string;
   previousWork?: string;
   pastFieldWork?: string[];
-  paymentCompleted?: boolean;
   paymentReference?: string;
 }
 
@@ -66,7 +65,7 @@ export async function POST(request: Request) {
 
     if (typeof body.phone === "string" && body.phone.trim()) corePayload.phone = body.phone.trim();
     if (typeof body.district === "string" && body.district.trim()) corePayload.district = body.district.trim();
-    if (typeof body.paymentCompleted === "boolean") corePayload.payment_completed = body.paymentCompleted;
+    // payment_completed is deliberately not accepted here: only staff can confirm payments.
     if (typeof body.paymentReference === "string") {
       corePayload.payment_reference = body.paymentReference.trim() || null;
     }

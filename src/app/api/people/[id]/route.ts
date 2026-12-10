@@ -1,6 +1,23 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, isAdminEmail } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { can } from "@/lib/permissions";
+
+/** Non-admins must never be able to change or remove an administrator. */
+async function isAdminAccount(id: string): Promise<boolean> {
+  const admin = createAdminClient();
+  const [{ data: userData, error }, { data: roleRow }] = await Promise.all([
+    admin.auth.admin.getUserById(id),
+    admin.from("user_roles").select("role").eq("user_id", id).maybeSingle(),
+  ]);
+  // Fail closed if the account can't be looked up
+  if (error || !userData?.user) return true;
+  return (
+    roleRow?.role === "admin" ||
+    userData.user.app_metadata?.role === "admin" ||
+    isAdminEmail(userData.user.email)
+  );
+}
 
 export async function PATCH(
   request: Request,
@@ -10,10 +27,6 @@ export async function PATCH(
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (ctx.profile.role !== "admin") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   const { id } = await context.params;
   if (!id) {
     return NextResponse.json({ error: "Missing user id" }, { status: 400 });
@@ -25,6 +38,19 @@ export async function PATCH(
       payment_completed?: boolean;
       role?: string;
     };
+
+    if (ctx.profile.role !== "admin") {
+      const allowed =
+        body.role === undefined &&
+        (body.is_verified === undefined ||
+          can(ctx.profile, "verification", "verify")) &&
+        (body.payment_completed === undefined ||
+          can(ctx.profile, "verification", "verify") ||
+          can(ctx.profile, "verification", "edit"));
+      if (!allowed || (await isAdminAccount(id))) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
 
     const admin = createAdminClient();
     const profileUpdates: Record<string, unknown> = {
@@ -108,16 +134,19 @@ export async function DELETE(
   if (!ctx) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (ctx.profile.role !== "admin") {
+  if (!can(ctx.profile, "people", "delete")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const { id } = await context.params;
   if (!id || id === ctx.userId) {
     return NextResponse.json(
-      { error: "Cannot delete your own active admin account." },
+      { error: "Cannot delete your own active account." },
       { status: 400 }
     );
+  }
+  if (ctx.profile.role !== "admin" && (await isAdminAccount(id))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const admin = createAdminClient();

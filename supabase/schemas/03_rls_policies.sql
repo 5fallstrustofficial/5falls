@@ -3,7 +3,7 @@
 -- Optimized with (select auth.uid()) & explicit TO authenticated clauses
 -- ============================================================================
 
--- Profiles: owner or admin can select; only owner can insert/update
+-- Profiles: owner or admin can select
 drop policy if exists "profiles_select_own_or_admin" on public.profiles;
 create policy "profiles_select_own_or_admin"
   on public.profiles for select
@@ -16,18 +16,9 @@ create policy "profiles_select_own_or_admin"
     )
   );
 
+-- No client writes: profiles are written by the server only
 drop policy if exists "profiles_insert_own" on public.profiles;
-create policy "profiles_insert_own"
-  on public.profiles for insert
-  to authenticated
-  with check ((select auth.uid()) = id);
-
 drop policy if exists "profiles_update_own" on public.profiles;
-create policy "profiles_update_own"
-  on public.profiles for update
-  to authenticated
-  using ((select auth.uid()) = id)
-  with check ((select auth.uid()) = id);
 
 -- User Roles: users can only read their own role; no client writes allowed
 drop policy if exists "user_roles_select_own" on public.user_roles;

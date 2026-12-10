@@ -20,6 +20,8 @@ import {
   getUpdateCategoryLabel,
   type UpdatePost,
 } from "@/data/siteData";
+import DateRangeFilter from "@/components/DateRangeFilter";
+import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 
 interface UpdatesTabProps {
   onToast: (type: "success" | "info" | "error", text: string) => void;
@@ -32,7 +34,7 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "images" | "video" | "text">("all");
-  const [monthFilter, setMonthFilter] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange>(ALL_TIME);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -88,19 +90,11 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
     ];
   }, [updates, customCategories]);
 
-  const availableMonths = useMemo(() => {
-    const set = new Set<string>();
-    for (const u of updates) {
-      if (u.date && u.date.length >= 7) set.add(u.date.slice(0, 7));
-    }
-    return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [updates]);
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = updates.filter((u) => {
       if (categoryFilter !== "all" && u.category !== categoryFilter) return false;
-      if (monthFilter !== "all" && !u.date.startsWith(monthFilter)) return false;
+      if (!matchesDateRange(u.date, dateRange)) return false;
       const hasImgs = (u.images?.length ?? 0) > 0;
       const hasVid = Boolean(u.video?.src);
       if (mediaFilter === "images" && !hasImgs) return false;
@@ -116,12 +110,12 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
     return [...list].sort((a, b) =>
       sortOrder === "newest" ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)
     );
-  }, [updates, search, categoryFilter, mediaFilter, monthFilter, sortOrder]);
+  }, [updates, search, categoryFilter, mediaFilter, dateRange, sortOrder]);
 
   const hasFilters =
     categoryFilter !== "all" ||
     mediaFilter !== "all" ||
-    monthFilter !== "all" ||
+    dateRange.preset !== "all" ||
     sortOrder !== "newest" ||
     search.trim() !== "";
 
@@ -129,7 +123,7 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
     setSearch("");
     setCategoryFilter("all");
     setMediaFilter("all");
-    setMonthFilter("all");
+    setDateRange(ALL_TIME);
     setSortOrder("newest");
   };
 
@@ -363,19 +357,7 @@ export default function UpdatesTab({ onToast }: UpdatesTabProps) {
               <option value="text">Text Only</option>
             </select>
 
-            <select
-              value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
-              aria-label="Filter by month"
-              className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
-            >
-              <option value="all">All Months</option>
-              {availableMonths.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+            <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
             <select
               value={sortOrder}

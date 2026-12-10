@@ -11,11 +11,13 @@ import {
   UPDATES_TIMELINE,
   type UpdatePost,
 } from "@/data/siteData";
+import DateRangeFilter from "@/components/DateRangeFilter";
+import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 
 export default function UpdatesPage() {
   const [filter, setFilter] = useState<string>("all");
   const [mediaFilter, setMediaFilter] = useState<"all" | "images" | "video" | "text">("all");
-  const [monthFilter, setMonthFilter] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange>(ALL_TIME);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
   const [searchQuery, setSearchQuery] = useState("");
   const [updates, setUpdates] = useState<UpdatePost[]>(UPDATES_TIMELINE);
@@ -24,7 +26,7 @@ export default function UpdatesPage() {
     fetch("/api/updates")
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { updates?: UpdatePost[] } | null) => {
-        if (data?.updates && data.updates.length > 0) {
+        if (data?.updates) {
           setUpdates(data.updates);
         }
       })
@@ -58,19 +60,11 @@ export default function UpdatesPage() {
     ];
   }, [updates]);
 
-  const months = useMemo(() => {
-    const set = new Set<string>();
-    for (const u of updates) {
-      if (u.date && u.date.length >= 7) set.add(u.date.slice(0, 7));
-    }
-    return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [updates]);
-
   const filteredPosts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const list = updates.filter((p) => {
       if (filter !== "all" && p.category !== filter) return false;
-      if (monthFilter !== "all" && !p.date.startsWith(monthFilter)) return false;
+      if (!matchesDateRange(p.date, dateRange)) return false;
       const hasImgs = (p.images?.length ?? 0) > 0;
       const hasVid = Boolean(p.video?.src);
       if (mediaFilter === "images" && !hasImgs) return false;
@@ -85,19 +79,19 @@ export default function UpdatesPage() {
     return [...list].sort((a, b) =>
       sortOrder === "newest" ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)
     );
-  }, [updates, filter, mediaFilter, monthFilter, sortOrder, searchQuery]);
+  }, [updates, filter, mediaFilter, dateRange, sortOrder, searchQuery]);
 
   const hasFilters =
     filter !== "all" ||
     mediaFilter !== "all" ||
-    monthFilter !== "all" ||
+    dateRange.preset !== "all" ||
     sortOrder !== "newest" ||
     searchQuery.trim() !== "";
 
   const resetFilters = () => {
     setFilter("all");
     setMediaFilter("all");
-    setMonthFilter("all");
+    setDateRange(ALL_TIME);
     setSortOrder("newest");
     setSearchQuery("");
   };
@@ -149,19 +143,7 @@ export default function UpdatesPage() {
                 <option value="text">Text Only</option>
               </select>
 
-              <select
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
-                aria-label="Filter by month"
-                className="h-10 rounded-xl border border-[#dce2ea] bg-white px-3 text-xs font-semibold text-ink focus:outline-none focus:border-primary"
-              >
-                <option value="all">All Months</option>
-                {months.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
+              <DateRangeFilter value={dateRange} onChange={setDateRange} />
 
               <select
                 value={sortOrder}

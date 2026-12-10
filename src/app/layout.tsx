@@ -3,6 +3,8 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import SmoothScroll from "@/components/SmoothScroll";
+import { SITE_URL } from "@/lib/seo";
+import { SITE_METADATA } from "@/data/siteData";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -11,7 +13,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://5falls.org"),
+  metadataBase: new URL(SITE_URL),
+  // Home page canonical; every other route sets its own
+  alternates: { canonical: "/" },
   title: "Five Falls Women's Welfare Trust | Puduthangal Lake, Tambaram",
   description:
     "Five Falls Women's Welfare Trust (5Falls) is restoring Puduthangal Lake on Mudichur Road, Tambaram, Chennai. A dry lake, reshaped to hold rainwater again. Help the work by GPay / UPI.",
@@ -44,10 +48,33 @@ export const metadata: Metadata = {
     locale: "en_IN",
     type: "website",
   },
+  twitter: { card: "summary_large_image", images: ["/img/share.jpg"] },
   icons: {
     icon: "/img/favicon-32.png",
     apple: "/img/apple-touch-icon.png",
   },
+};
+
+// Tells search engines who runs the site
+const organizationJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "NGO",
+  name: SITE_METADATA.name,
+  alternateName: [SITE_METADATA.shortName, SITE_METADATA.tamilName],
+  url: SITE_URL,
+  logo: `${SITE_URL}/img/logo-navy.png`,
+  image: `${SITE_URL}/img/share.jpg`,
+  email: SITE_METADATA.email,
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "No. 21/A, Eshwari Nagar, Camp Road, Selaiyur",
+    addressLocality: "East Tambaram, Chennai",
+    addressRegion: "Tamil Nadu",
+    postalCode: "600073",
+    addressCountry: "IN",
+  },
+  founder: { "@type": "Person", name: SITE_METADATA.founder.name },
+  sameAs: [SITE_METADATA.instagramUrl],
 };
 
 export default function RootLayout({
@@ -63,6 +90,12 @@ export default function RootLayout({
         <meta name="theme-color" content="#2E2980" />
       </head>
       <body className="font-sans bg-[#f9fafb] text-[#000000] min-h-screen selection:bg-[#006aff] selection:text-white">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(organizationJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
         <SmoothScroll />
         <LanguageProvider>{children}</LanguageProvider>
       </body>

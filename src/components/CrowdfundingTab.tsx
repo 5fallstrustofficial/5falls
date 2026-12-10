@@ -20,6 +20,8 @@ import {
   type CrowdfundingCampaign,
   type CrowdfundingMediaImage,
 } from "@/data/crowdfundingData";
+import DateRangeFilter from "@/components/DateRangeFilter";
+import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 
 interface CrowdfundingTabProps {
   onToast: (type: "success" | "info" | "error", text: string) => void;
@@ -49,6 +51,7 @@ export default function CrowdfundingTab({ onToast }: CrowdfundingTabProps) {
   const [schemaMissing, setSchemaMissing] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange>(ALL_TIME);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -95,6 +98,7 @@ export default function CrowdfundingTab({ onToast }: CrowdfundingTabProps) {
     const q = search.trim().toLowerCase();
     return campaigns.filter((c) => {
       if (statusFilter !== "all" && c.status !== statusFilter) return false;
+      if (!matchesDateRange(c.createdAt, dateRange)) return false;
       if (!q) return true;
       return (
         c.personName.toLowerCase().includes(q) ||
@@ -103,7 +107,7 @@ export default function CrowdfundingTab({ onToast }: CrowdfundingTabProps) {
         (c.location?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [campaigns, search, statusFilter]);
+  }, [campaigns, search, statusFilter, dateRange]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -344,6 +348,11 @@ export default function CrowdfundingTab({ onToast }: CrowdfundingTabProps) {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-ink-steel">Created:</span>
+        <DateRangeFilter value={dateRange} onChange={setDateRange} />
+      </div>
+
       {/* Campaigns List */}
       {loading ? (
         <div className="bg-white rounded-modal border border-[#dce2ea] p-12 flex flex-col items-center justify-center gap-3 text-ink-steel">
@@ -355,7 +364,9 @@ export default function CrowdfundingTab({ onToast }: CrowdfundingTabProps) {
           <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto">
             <HandHeart className="w-6 h-6" />
           </div>
-          <h3 className="text-base font-bold text-ink">No crowdfunding campaigns yet</h3>
+          <h3 className="text-base font-bold text-ink">
+            {campaigns.length > 0 ? "No campaigns match your filters" : "No crowdfunding campaigns yet"}
+          </h3>
           <p className="text-sm text-ink-slate max-w-md mx-auto">
             Add a campaign with the person&apos;s details, target amount, photos, and optional video to publish it on the public Crowdfunding page.
           </p>

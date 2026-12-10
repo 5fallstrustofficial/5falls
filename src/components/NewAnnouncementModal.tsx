@@ -21,6 +21,10 @@ interface NewAnnouncementModalProps {
   onClose: () => void;
   registeredUserCount: number;
   resendConfigured: boolean;
+  canPin: boolean;
+  canEmail: boolean;
+  /** Without access to the People directory, email goes to all registered users. */
+  canChooseRecipients: boolean;
   onSubmit: (payload: {
     title: string;
     description: string;
@@ -35,6 +39,9 @@ export default function NewAnnouncementModal({
   onClose,
   registeredUserCount,
   resendConfigured,
+  canPin,
+  canEmail,
+  canChooseRecipients,
   onSubmit,
 }: NewAnnouncementModalProps) {
   const { isTamil } = useLanguage();
@@ -57,7 +64,7 @@ export default function NewAnnouncementModal({
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!isOpen || !sendEmail || peopleLoaded) return;
+    if (!isOpen || !sendEmail || !canChooseRecipients || peopleLoaded) return;
     let active = true;
     setLoadingPeople(true);
     fetch("/api/people")
@@ -78,7 +85,7 @@ export default function NewAnnouncementModal({
     return () => {
       active = false;
     };
-  }, [isOpen, sendEmail, peopleLoaded]);
+  }, [isOpen, sendEmail, canChooseRecipients, peopleLoaded]);
 
   const availableRoles = useMemo(() => {
     const set = new Set<string>();
@@ -280,6 +287,7 @@ export default function NewAnnouncementModal({
 
           {/* Checkboxes */}
           <div className="space-y-3 pt-1">
+            {canPin && (
             <label className="flex items-center gap-2.5 text-sm text-ink-slate cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -292,7 +300,9 @@ export default function NewAnnouncementModal({
                 {isTamil ? "மேலே பொருத்தவும் (Pin to top)" : "Pin to top"}
               </span>
             </label>
+            )}
 
+            {canEmail && (
             <label className="flex items-start gap-2.5 text-sm text-ink-slate cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -324,10 +334,11 @@ export default function NewAnnouncementModal({
                 </p>
               </div>
             </label>
+            )}
           </div>
 
           {/* Detailed Email Recipient Filter Panel */}
-          {sendEmail && (
+          {sendEmail && canChooseRecipients && (
             <div className="rounded-2xl border border-[#dce2ea] bg-[#f9fafb] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-ink">

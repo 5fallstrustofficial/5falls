@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { claimSeed } from "@/lib/supabase/seed";
 import { UPDATES_TIMELINE, type UpdatePost } from "@/data/siteData";
 
 interface DbFieldUpdateRow {
@@ -67,6 +68,10 @@ export async function GET() {
 
     // One-time auto-seed of existing static updates so Admin can edit/update them immediately
     if (!data || data.length === 0) {
+      if (!(await claimSeed(admin, "updates"))) {
+        return NextResponse.json({ schemaMissing: false, updates: [] });
+      }
+
       const seedRows = UPDATES_TIMELINE.map((u) => ({
         slug: u.id,
         date: u.date,
@@ -95,6 +100,8 @@ export async function GET() {
         });
       }
 
+      // Seeding failed: release the claim so a later request can retry
+      await admin.from("content_seeds").delete().eq("key", "updates");
       return NextResponse.json({
         schemaMissing: false,
         updates: UPDATES_TIMELINE,

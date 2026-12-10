@@ -7,11 +7,12 @@ import { Eye, EyeOff, Loader2, LogIn, Mail, Lock, AlertCircle } from "lucide-rea
 import AuthSplitShell, { GoogleOAuthIcon } from "@/components/AuthSplitShell";
 import { ensureBrowserClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/context/LanguageContext";
+import { resolveSafeRedirect } from "@/lib/safeRedirect";
 
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextPath = searchParams.get("next") || "/dashboard";
+  const nextPath = resolveSafeRedirect(searchParams.get("next"));
   const urlError = searchParams.get("error");
   const { isTamil } = useLanguage();
 
@@ -84,7 +85,7 @@ function LoginFormContent() {
         }
       }
 
-      router.push(nextPath.startsWith("/") ? nextPath : "/dashboard");
+      router.push(nextPath);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign in failed. Please try again.");

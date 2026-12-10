@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { claimSeed } from "@/lib/supabase/seed";
 import { DEFAULT_GALLERY_ITEMS, type GalleryItem } from "@/data/galleryData";
 
 interface DbGalleryRow {
@@ -13,6 +14,7 @@ interface DbGalleryRow {
   category: "videos" | "lake" | "events" | "work";
   sort_order: number;
   is_pinned?: boolean | null;
+  created_at: string;
 }
 
 function mapRow(row: DbGalleryRow): GalleryItem {
@@ -25,6 +27,7 @@ function mapRow(row: DbGalleryRow): GalleryItem {
     category: row.category,
     sort_order: row.sort_order,
     is_pinned: Boolean(row.is_pinned),
+    createdAt: row.created_at,
   };
 }
 
@@ -61,6 +64,10 @@ export async function GET() {
 
     // One-time auto-seed so admin can edit/delete existing gallery items
     if (!data || data.length === 0) {
+      if (!(await claimSeed(admin, "gallery"))) {
+        return NextResponse.json({ schemaMissing: false, items: [] });
+      }
+
       const seedRows = DEFAULT_GALLERY_ITEMS.map((item) => ({
         slug: item.id,
         type: item.type,
@@ -85,6 +92,8 @@ export async function GET() {
         });
       }
 
+      // Seeding failed: release the claim so a later request can retry
+      await admin.from("content_seeds").delete().eq("key", "gallery");
       return NextResponse.json({
         schemaMissing: false,
         items: DEFAULT_GALLERY_ITEMS,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthSessionContext } from "@/lib/supabase/session";
+import { can } from "@/lib/permissions";
 
 export async function POST(
   request: Request,
@@ -78,7 +79,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Comment not found" }, { status: 404 });
   }
 
-  if (existing.user_id !== ctx.userId && ctx.profile.role !== "admin") {
+  if (existing.user_id !== ctx.userId && !can(ctx.profile, "announcements", "delete")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

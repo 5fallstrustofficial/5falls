@@ -74,6 +74,7 @@ export async function PATCH(
         category: data.category,
         sort_order: data.sort_order,
         is_pinned: Boolean(data.is_pinned),
+        createdAt: data.created_at,
       },
     });
   } catch (err) {

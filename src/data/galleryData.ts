@@ -7,6 +7,8 @@ export interface GalleryItem {
   category: "videos" | "lake" | "events" | "work";
   sort_order?: number;
   is_pinned?: boolean;
+  /** When the item was added (ISO timestamp). Missing on built-in fallback items. */
+  createdAt?: string;
 }
 
 export const DEFAULT_GALLERY_ITEMS: GalleryItem[] = [
