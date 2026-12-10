@@ -33,6 +33,7 @@ import {
   UserCheck,
   HandHeart,
   LayoutDashboard,
+  BarChart3,
 } from "lucide-react";
 import type { MemberProfile } from "@/lib/supabase/session";
 import { createClient } from "@/lib/supabase/client";
@@ -43,6 +44,7 @@ import { ALL_TIME, matchesDateRange, type DateRange } from "@/lib/dateRange";
 import NewAnnouncementModal from "@/components/NewAnnouncementModal";
 import PeopleTab from "@/components/PeopleTab";
 import DashboardOverview from "@/components/DashboardOverview";
+import AnalyticsTab from "@/components/AnalyticsTab";
 import AccessControlTab from "@/components/AccessControlTab";
 import UpdatesTab from "@/components/UpdatesTab";
 import GalleryTab from "@/components/GalleryTab";
@@ -112,7 +114,7 @@ export default function AnnouncementsDashboard({
   initialTab = "overview",
 }: {
   initialProfile: MemberProfile;
-  initialTab?: "overview" | "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control";
+  initialTab?: "overview" | "analytics" | "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control";
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -146,9 +148,10 @@ export default function AnnouncementsDashboard({
   const canDelete = can(initialProfile, "announcements", "delete");
   const canEmail = can(initialProfile, "announcements", "send_email");
 
-  const activeTab: "overview" | "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control" = useMemo(() => {
+  const activeTab: "overview" | "analytics" | "announcements" | "updates" | "gallery" | "team" | "crowdfunding" | "people" | "access_control" = useMemo(() => {
     if (canPeople && pathname?.startsWith("/dashboard/people")) return "people";
     if (!isAdmin) return "announcements";
+    if (pathname?.startsWith("/dashboard/analytics")) return "analytics";
     if (pathname?.startsWith("/dashboard/announcements")) return "announcements";
     if (pathname?.startsWith("/dashboard/updates")) return "updates";
     if (pathname?.startsWith("/dashboard/gallery")) return "gallery";
@@ -472,6 +475,21 @@ export default function AnnouncementsDashboard({
               >
                 <LayoutDashboard className="w-4 h-4" />
                 <span>{isTamil ? "முகப்புப் பலகை" : "Dashboard"}</span>
+              </Link>
+            )}
+
+            {isAdmin && (
+              <Link
+                href="/dashboard/analytics"
+                onClick={() => setMobileNavOpen(false)}
+                className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                  activeTab === "analytics"
+                    ? "bg-primary/10 text-primary border border-primary/20"
+                    : "text-ink-slate hover:bg-[#f1f4f8] hover:text-ink border border-transparent"
+                }`}
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span>{isTamil ? "பகுப்பாய்வு" : "Analytics"}</span>
               </Link>
             )}
 
@@ -826,6 +844,8 @@ export default function AnnouncementsDashboard({
           {isAdmin && activeTab === "overview" && (
             <DashboardOverview name={initialProfile.full_name} />
           )}
+
+          {isAdmin && activeTab === "analytics" && <AnalyticsTab />}
 
           {/* Tab: Updates (Admins only, keep-alive once visited) */}
           {isAdmin && visitedTabs.has("updates") && (

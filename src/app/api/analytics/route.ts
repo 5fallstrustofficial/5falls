@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   }
 
   const requested = Number(new URL(request.url).searchParams.get("days"));
-  const days = [7, 30, 90].includes(requested) ? requested : 30;
+  const days = [7, 30, 90, 365].includes(requested) ? requested : 30;
 
   try {
     const report = await fetchAnalyticsReport(config, days);

@@ -2,13 +2,20 @@
 import { getAccessToken, type GoogleCredentials } from "@/lib/googleAuth";
 import { SITE_URL } from "@/lib/seo";
 
+interface SearchRow {
+  label: string;
+  clicks: number;
+  impressions: number;
+}
+
 export interface SearchReport {
   clicks: number;
   impressions: number;
   ctr: number;
   position: number;
-  topQueries: { label: string; value: number }[];
-  topPages: { label: string; value: number }[];
+  daily: { date: string; clicks: number; impressions: number }[];
+  topQueries: SearchRow[];
+  topPages: SearchRow[];
 }
 
 interface Row {
@@ -53,28 +60,47 @@ export async function fetchSearchReport(
 
   const isoDay = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
-  const query = async (dimensions: string[]) => {
+  const query = async (dimensions: string[], rowLimit: number) => {
     const data = await call<{ rows?: Row[] }>(
       `${API}/${encodeURIComponent(site)}/searchAnalytics/query`,
       token,
-      { startDate: isoDay(days - 1), endDate: isoDay(0), dimensions, rowLimit: 5 }
+      { startDate: isoDay(days - 1), endDate: isoDay(0), dimensions, rowLimit }
     );
     return data.rows ?? [];
   };
 
-  const [totals, queries, pages] = await Promise.all([
-    query([]),
-    query(["query"]),
-    query(["page"]),
+  const [totals, byDay, queries, pages] = await Promise.all([
+    query([], 1),
+    query(["date"], 400),
+    query(["query"], 10),
+    query(["page"], 10),
   ]);
   const toList = (rows: Row[]) =>
-    rows.map((r) => ({ label: r.keys?.[0] ?? "(unknown)", value: r.clicks }));
+    rows.map((r) => ({
+      label: r.keys?.[0] ?? "(unknown)",
+      clicks: r.clicks,
+      impressions: r.impressions,
+    }));
+
+  // Search data arrives a few days late, so the chart stops at the newest day Google has
+  const found = new Map(byDay.map((r) => [r.keys?.[0] ?? "", r]));
+  const newest = Array.from(found.keys()).sort().pop();
+  const daily = newest
+    ? Array.from({ length: days }, (_, i) => isoDay(days - 1 - i))
+        .filter((date) => date <= newest)
+        .map((date) => ({
+          date,
+          clicks: found.get(date)?.clicks ?? 0,
+          impressions: found.get(date)?.impressions ?? 0,
+        }))
+    : [];
 
   return {
     clicks: totals[0]?.clicks ?? 0,
     impressions: totals[0]?.impressions ?? 0,
     ctr: totals[0]?.ctr ?? 0,
     position: totals[0]?.position ?? 0,
+    daily,
     topQueries: toList(queries),
     topPages: toList(pages).map((p) => ({
       ...p,

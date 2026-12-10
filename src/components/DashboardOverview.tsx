@@ -14,6 +14,7 @@ import {
   Clock,
   Loader2,
   ArrowRight,
+  BarChart3,
   type LucideIcon,
 } from "lucide-react";
 import { formatInr, type CrowdfundingCampaign } from "@/data/crowdfundingData";
@@ -21,8 +22,6 @@ import type { GalleryItem } from "@/data/galleryData";
 import type { UpdatePost } from "@/data/siteData";
 import type { PersonRecord } from "@/types/portal";
 import { matchesDateRange } from "@/lib/dateRange";
-import AnalyticsPanel from "@/components/AnalyticsPanel";
-import SearchConsolePanel from "@/components/SearchConsolePanel";
 
 interface AnnouncementSummary {
   id: number;
@@ -202,6 +201,7 @@ export default function DashboardOverview({ name }: { name: string }) {
   ];
 
   const sections: { href: string; icon: LucideIcon; label: string; detail: string }[] = [
+    { href: "/dashboard/analytics", icon: BarChart3, label: "Analytics", detail: "Visitors & Google Search" },
     { href: "/dashboard/announcements", icon: Megaphone, label: "Announcements", detail: `${announcements?.length ?? "—"} posted` },
     { href: "/dashboard/updates", icon: Calendar, label: "Updates", detail: `${updates?.length ?? "—"} published` },
     { href: "/dashboard/gallery", icon: ImageIcon, label: "Gallery", detail: `${gallery?.length ?? "—"} items` },
@@ -327,10 +327,6 @@ export default function DashboardOverview({ name }: { name: string }) {
           </div>
         )}
       </section>
-
-      <AnalyticsPanel days={period} />
-
-      <SearchConsolePanel days={period} />
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-3">
         {[
