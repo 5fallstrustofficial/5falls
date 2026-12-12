@@ -104,6 +104,7 @@ export default function Home() {
               title: isTamil && p.tamilTitle ? p.tamilTitle : p.title,
               org: p.description,
               when: p.stats ?? "",
+              image: `/img/programs/card/${p.id}.webp`,
               logo: <IconComp className="size-7" />,
             };
           })}

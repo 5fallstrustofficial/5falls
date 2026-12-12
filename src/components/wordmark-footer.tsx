@@ -22,19 +22,29 @@ export function WordmarkFooter({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const navLinks = [
-    { label: t("nav.home"), href: "/" },
-    { label: t("nav.about"), href: "/about" },
-    { label: t("nav.waterBodies"), href: "/water-bodies" },
-    { label: t("nav.ourWork"), href: "/our-work" },
-    { label: t("nav.updates"), href: "/updates" },
-    { label: t("nav.gallery"), href: "/gallery" },
-    { label: isTamil ? "நிதி திரட்டல்" : "Crowdfunding", href: "/crowdfunding" },
-    { label: t("nav.donate"), href: "/donate" },
-    { label: t("nav.contact"), href: "/contact" },
-    { label: isTamil ? "தனியுரிமைக் கொள்கை" : "Privacy Policy", href: "/privacy" },
-    { label: isTamil ? "உறுப்பினர் தளம்" : "Member Portal", href: "/dashboard" },
-    { label: isTamil ? "உள்நுழைவு / பதிவு" : "Sign In / Register", href: "/login" },
+  const linkGroups = [
+    {
+      title: isTamil ? "ஆராயுங்கள்" : "Explore",
+      links: [
+        { label: t("nav.home"), href: "/" },
+        { label: t("nav.about"), href: "/about" },
+        { label: t("nav.waterBodies"), href: "/water-bodies" },
+        { label: t("nav.ourWork"), href: "/our-work" },
+        { label: t("nav.updates"), href: "/updates" },
+        { label: t("nav.gallery"), href: "/gallery" },
+      ],
+    },
+    {
+      title: isTamil ? "இணைந்து செயல்பட" : "Get Involved",
+      links: [
+        { label: isTamil ? "நிதி திரட்டல்" : "Crowdfunding", href: "/crowdfunding" },
+        { label: t("nav.donate"), href: "/donate" },
+        { label: t("nav.contact"), href: "/contact" },
+        { label: isTamil ? "உறுப்பினர் தளம்" : "Member Portal", href: "/dashboard" },
+        { label: isTamil ? "உள்நுழைவு / பதிவு" : "Sign In / Register", href: "/login" },
+        { label: isTamil ? "தனியுரிமைக் கொள்கை" : "Privacy Policy", href: "/privacy" },
+      ],
+    },
   ];
 
   const bottomBadge = tamilWord ?? (isTamil ? "நீருக்கு நன்றி 💧" : "Gratitude to Water 💧");
@@ -44,7 +54,7 @@ export function WordmarkFooter({
       <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-12">
           {/* Brand Column */}
-          <div className="md:col-span-5 space-y-4">
+          <div className="md:col-span-4 space-y-4">
             <div className="relative h-10 w-36">
               <Image
                 src="/img/logo-white.png"
@@ -80,20 +90,24 @@ export function WordmarkFooter({
             </div>
           </div>
 
-          {/* Navigation Links */}
-          <div className="md:col-span-3 space-y-2">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-sky-tint mb-3">
-              Navigation
-            </h4>
-            <ul className="space-y-1.5 text-xs text-slate-300">
-              {navLinks.map((link) => (
-                <li key={link.href}>
-                  <Link href={link.href} className="hover:text-white transition-colors">
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          {/* Navigation Links, in two short lists side by side */}
+          <div className="md:col-span-4 grid grid-cols-2 gap-6">
+            {linkGroups.map((group) => (
+              <div key={group.title} className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-sky-tint mb-3">
+                  {group.title}
+                </h4>
+                <ul className="space-y-1.5 text-xs text-slate-300">
+                  {group.links.map((link) => (
+                    <li key={link.href}>
+                      <Link href={link.href} className="hover:text-white transition-colors">
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
 
           {/* Legal & Governance */}

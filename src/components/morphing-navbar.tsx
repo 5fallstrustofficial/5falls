@@ -150,11 +150,11 @@ export function MorphingNavbar({
 
         {/* CTA Button, Portal Link, Language Toggle & Mobile Morphing Toggle */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Language Toggle Button */}
+          {/* Language Toggle Button (phones use the one inside the menu) */}
           <button
             type="button"
             onClick={toggleLanguage}
-            className="h-9 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-2.5 sm:px-3 text-xs font-semibold text-foreground hover:bg-accent hover:border-primary/40 transition-all shadow-2xs cursor-pointer select-none"
+            className="h-9 hidden md:inline-flex items-center gap-1.5 rounded-full border border-border bg-card/90 px-2.5 sm:px-3 text-xs font-semibold text-foreground hover:bg-accent hover:border-primary/40 transition-all shadow-2xs cursor-pointer select-none"
             aria-label={isTamil ? "Switch to English" : "தமிழுக்கு மாற்றுக"}
             title={isTamil ? "Switch to English" : "தமிழுக்கு மாற்றுக"}
           >
